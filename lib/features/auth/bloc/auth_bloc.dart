@@ -17,6 +17,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthRegisterRequested>(_onRegisterRequested);
     on<AuthLogoutRequested>(_onLogoutRequested);
     on<AuthProfileUpdateRequested>(_onProfileUpdateRequested);
+    on<AuthTechnicianApplicationRequested>(_onTechnicianApplicationRequested);
   }
 
   AuthService get authService => _authService;
@@ -99,8 +100,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthLogoutRequested event,
     Emitter<AuthState> emit,
   ) async {
-    await _authService.logout();
     emit(const AuthUnauthenticated());
+    await _authService.logout();
   }
 
   Future<void> _onProfileUpdateRequested(
@@ -116,6 +117,22 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       emit(AuthAuthenticated(user));
     } on AuthException catch (e) {
       emit(AuthError(e.message));
+    }
+  }
+
+  Future<void> _onTechnicianApplicationRequested(
+    AuthTechnicianApplicationRequested event,
+    Emitter<AuthState> emit,
+  ) async {
+    emit(const AuthLoading());
+    try {
+      final user =
+          await _authService.submitTechnicianApplication(event.profile);
+      emit(AuthAuthenticated(user));
+    } on AuthException catch (e) {
+      emit(AuthError(e.message));
+    } catch (_) {
+      emit(const AuthError('Pendaftaran teknisi gagal. Silakan coba lagi.'));
     }
   }
 }

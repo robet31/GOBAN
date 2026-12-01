@@ -25,5 +25,9 @@ analyzer:
   exclude:
     - "**/*.g.dart"
     - "**/*.freezed.dart"
+    - build/**
+    - android/**
+    - web/**
+    - GO_BAN_SEMUA_FILE_SATU_ZIP/**
   errors:
     invalid_annotation_target: ignore

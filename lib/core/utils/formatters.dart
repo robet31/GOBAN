@@ -33,22 +33,38 @@ class Formatters {
   /// Format date as Indonesian format
   /// Example: "24 Mei 2024"
   static String dateIndonesian(DateTime date) {
-    final formatter = DateFormat('d MMMM yyyy', 'id');
-    return formatter.format(date);
+    try {
+      final formatter = DateFormat('d MMMM yyyy', 'id');
+      return formatter.format(date);
+    } catch (_) {
+      return '${date.day}/${date.month}/${date.year}';
+    }
   }
 
   /// Format date and time
   /// Example: "24 Mei 2024, 14:30"
   static String dateTimeIndonesian(DateTime date) {
-    final formatter = DateFormat('d MMMM yyyy, HH:mm', 'id');
-    return formatter.format(date);
+    try {
+      final formatter = DateFormat('d MMMM yyyy, HH:mm', 'id');
+      return formatter.format(date);
+    } catch (_) {
+      final hh = date.hour.toString().padLeft(2, '0');
+      final mm = date.minute.toString().padLeft(2, '0');
+      return '${date.day}/${date.month}/${date.year}, $hh:$mm';
+    }
   }
 
   /// Format time only
   /// Example: "14:30"
   static String timeOnly(DateTime date) {
-    final formatter = DateFormat('HH:mm', 'id');
-    return formatter.format(date);
+    try {
+      final formatter = DateFormat('HH:mm', 'id');
+      return formatter.format(date);
+    } catch (_) {
+      final hh = date.hour.toString().padLeft(2, '0');
+      final mm = date.minute.toString().padLeft(2, '0');
+      return '$hh:$mm';
+    }
   }
 
   /// Format relative time

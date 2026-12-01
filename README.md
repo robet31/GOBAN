@@ -54,6 +54,19 @@ Do not commit OAuth client IDs, client secrets, signing keys, or generated
 configuration files. The Google Cloud configuration is the remaining external
 prerequisite for the Google button to complete authentication on a device or web.
 
+### Offline map interim behavior
+
+The current map uses remote OpenStreetMap raster tiles and is not an offline
+Indonesia basemap. It does not bulk-cache public OSM tiles. When tiles cannot
+load, Goban keeps locally stored technician and location markers visible and
+shows a persistent map-unavailable notice with a retry action.
+
+For the next offline-basemap phase, supply the licensed basemap files in
+`assets/basemaps/`, including: a PMTiles archive covering the intended region,
+its style JSON (or a documented compatible style), all required glyph and sprite
+assets, the geographic coverage and zoom range, license/attribution text, and a
+version/checksum. No PMTiles or MapLibre integration is included in this change.
+
 ## Project Structure
 
 ```

@@ -2,6 +2,13 @@
 class Validators {
   Validators._();
 
+  static const maxFullNameLength = 100;
+  static const maxShopNameLength = 100;
+  static const maxAddressLength = 300;
+  static const maxOrderDescriptionLength = 1000;
+  static const maxChatMessageLength = 1000;
+  static const maxPrice = 100000000;
+
   /// Validate email address
   static String? email(String? value) {
     if (value == null || value.trim().isEmpty) {
@@ -68,6 +75,9 @@ class Validators {
     if (value.trim().length < 3) {
       return 'Nama minimal 3 karakter';
     }
+    if (value.trim().length > maxFullNameLength) {
+      return 'Nama maksimal $maxFullNameLength karakter';
+    }
     return null;
   }
 
@@ -77,7 +87,7 @@ class Validators {
       return 'Harga wajib diisi';
     }
     final parsed = int.tryParse(value.replaceAll(RegExp(r'[^\d]'), ''));
-    if (parsed == null || parsed <= 0) {
+    if (parsed == null || parsed <= 0 || parsed > maxPrice) {
       return 'Harga harus berupa angka positif';
     }
     return null;
@@ -90,6 +100,20 @@ class Validators {
     }
     if (value.trim().length < 3) {
       return 'Nama toko minimal 3 karakter';
+    }
+    if (value.trim().length > maxShopNameLength) {
+      return 'Nama toko maksimal $maxShopNameLength karakter';
+    }
+    return null;
+  }
+
+  static String? optionalText(
+    String? value, {
+    required int maxLength,
+    required String fieldName,
+  }) {
+    if (value != null && value.trim().length > maxLength) {
+      return '$fieldName maksimal $maxLength karakter';
     }
     return null;
   }

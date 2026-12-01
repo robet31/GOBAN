@@ -1,85 +1,102 @@
 import 'package:flutter/material.dart';
 
-/// Goban application color palette
-/// Based on AGENTS.md Section 7.1 design tokens
+/// Semantic GreenOrange color tokens for Goban.
 class AppColors {
   AppColors._();
 
-  // ─── Primary Palette ───
-  static const Color primary = Color(0xFF2E7D32);
-  static const Color primaryLight = Color(0xFF60AD5E);
-  static const Color primaryDark = Color(0xFF005005);
-  static const Color onPrimary = Color(0xFFFFFFFF);
+  // Brand GreenOrange palette.
+  static const Color green = Color(0xFF2E7D32);
+  static const Color greenDark = Color(0xFF1B5E20);
+  static const Color greenLight = Color(0xFFE8F5E9);
+  static const Color accentOrange = Color(0xFFF57C00);
+  static const Color accentOrangeLight = Color(0xFFFFF3E0);
+  // Source domain orange retained separately from secondary accentOrange.
+  static const Color statusOrange = Color(0xFFF4A300);
+  static const Color statusOrangeLight = Color(0xFFFFF8E1);
 
-  // ─── Secondary Palette ───
-  static const Color secondary = Color(0xFFF57C00);
-  static const Color secondaryLight = Color(0xFFFFAD42);
-  static const Color secondaryDark = Color(0xFFBB4D00);
-  static const Color onSecondary = Color(0xFFFFFFFF);
-
-  // ─── Status Colors ───
-  static const Color success = Color(0xFF4CAF50);
-  static const Color warning = Color(0xFFFFC107);
-  static const Color error = Color(0xFFF44336);
-  static const Color info = Color(0xFF2196F3);
-
-  // ─── Neutral Palette ───
-  static const Color background = Color(0xFFF8FAF8);
+  // Canvas and structural surfaces.
+  static const Color canvas = Color(0xFFF8FAF8);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceVariant = Color(0xFFF5F5F5);
-  static const Color onBackground = Color(0xFF1B1B1F);
-  static const Color onSurface = Color(0xFF1B1B1F);
-  static const Color onSurfaceVariant = Color(0xFF49454F);
-  static const Color outline = Color(0xFF79747E);
-  static const Color outlineVariant = Color(0xFFCAC4D0);
+  static const Color surfaceMuted = Color(0xFFF2F5F2);
+  static const Color surfaceRaised = Color(0xFFFCFEFC);
 
-  // ─── Dark Mode Palette ───
-  static const Color darkBackground = Color(0xFF121212);
-  static const Color darkSurface = Color(0xFF1E1E1E);
-  static const Color darkSurfaceVariant = Color(0xFF2C2C2C);
-  static const Color darkOnBackground = Color(0xFFE6E1E5);
-  static const Color darkOnSurface = Color(0xFFE6E1E5);
+  // Structural ink and boundaries.
+  static const Color ink = Color(0xFF1B1B1F);
+  static const Color inkMuted = Color(0xFF667085);
+  static const Color outline = Color(0xFF98A2B3);
+  static const Color outlineVariant = Color(0xFFE5E7EB);
+  static const Color disabledFill = Color(0xFFE5E7EB);
+  static const Color disabledInk = Color(0xFF98A2B3);
 
-  // ─── Order Status Colors ───
-  static const Color statusWaiting = Color(0xFF9E9E9E);
-  static const Color statusAccepted = Color(0xFF2196F3);
-  static const Color statusOngoing = Color(0xFFF57C00);
-  static const Color statusCompleted = Color(0xFF4CAF50);
-  static const Color statusCancelled = Color(0xFFF44336);
+  // Primary action tokens.
+  static const Color actionPrimary = green;
+  static const Color actionPrimaryPressed = greenDark;
+  static const Color actionPrimaryContainer = greenLight;
+  static const Color onActionPrimary = Color(0xFFFFFFFF);
 
-  // ─── Gradient Colors ───
+  // Domain status colors (never recolored arbitrarily).
+  static const Color success = Color(0xFF2E7D32);
+  static const Color onSuccess = Color(0xFFFFFFFF);
+  static const Color warning = statusOrange;
+  static const Color onWarning = Color(0xFF1B1B1F);
+  static const Color error = Color(0xFFD32F2F);
+  static const Color onError = Color(0xFFFFFFFF);
+  static const Color info = Color(0xFF1E88E5);
+  static const Color onInfo = Color(0xFFFFFFFF);
+  static const Color neutral = Color(0xFF6C757D);
+
+  // Compatibility aliases for existing feature code.
+  static const Color primary = green;
+  static const Color primaryLight = greenLight;
+  static const Color primaryDark = greenDark;
+  static const Color onPrimary = Color(0xFFFFFFFF);
+  static const Color secondary = accentOrange;
+  static const Color secondaryLight = accentOrangeLight;
+  static const Color secondaryDark = Color(0xFFE65100);
+  static const Color onSecondary = Color(0xFFFFFFFF);
+  static const Color background = canvas;
+  static const Color surfaceVariant = surfaceMuted;
+  static const Color onBackground = ink;
+  static const Color onSurface = ink;
+  static const Color onSurfaceVariant = inkMuted;
+
+  static const Color statusWaiting = statusOrange;
+  static const Color statusAccepted = info;
+  static const Color statusOngoing = accentOrange;
+  static const Color statusCompleted = success;
+  static const Color statusCancelled = error;
+
   static const LinearGradient primaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFF2E7D32), Color(0xFF60AD5E)],
+    colors: [green, greenDark],
   );
 
   static const LinearGradient secondaryGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFF57C00), Color(0xFFFFAD42)],
+    colors: [accentOrange, secondaryDark],
   );
 
   static const LinearGradient splashGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF2E7D32), Color(0xFF1B5E20)],
+    colors: [greenLight, canvas],
   );
 
-  // ─── Shadow ───
-  static List<BoxShadow> get cardShadow => [
-        BoxShadow(
-          color: Colors.black.withAlpha(13),
-          blurRadius: 10,
-          offset: const Offset(0, 4),
-        ),
-      ];
+  static const List<BoxShadow> cardShadow = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x0D000000),
+      blurRadius: 12,
+      offset: Offset(0, 4),
+    ),
+  ];
 
-  static List<BoxShadow> get elevatedShadow => [
-        BoxShadow(
-          color: Colors.black.withAlpha(20),
-          blurRadius: 20,
-          offset: const Offset(0, 8),
-        ),
-      ];
+  static const List<BoxShadow> elevatedShadow = <BoxShadow>[
+    BoxShadow(
+      color: Color(0x18000000),
+      blurRadius: 18,
+      offset: Offset(0, 6),
+    ),
+  ];
 }

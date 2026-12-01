@@ -1,350 +1,432 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'app_colors.dart';
 
-/// Goban application theme configuration
-/// Provides both light and dark theme variants
+import 'app_colors.dart';
+import 'app_spacing.dart';
+
+/// Shared Material 3 GreenOrange theme with bundled Poppins typography.
 class AppTheme {
   AppTheme._();
 
-  // ─── Light Theme ───
-  static ThemeData get lightTheme {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.light,
-      colorScheme: const ColorScheme.light(
-        primary: AppColors.primary,
-        onPrimary: AppColors.onPrimary,
-        primaryContainer: AppColors.primaryLight,
-        secondary: AppColors.secondary,
-        onSecondary: AppColors.onSecondary,
-        secondaryContainer: AppColors.secondaryLight,
-        surface: AppColors.surface,
-        onSurface: AppColors.onSurface,
-        error: AppColors.error,
-        outline: AppColors.outline,
-        outlineVariant: AppColors.outlineVariant,
-      ),
-      scaffoldBackgroundColor: AppColors.background,
-      textTheme: _textTheme,
-      appBarTheme: _lightAppBarTheme,
-      cardTheme: _cardTheme,
-      elevatedButtonTheme: _elevatedButtonTheme,
-      outlinedButtonTheme: _outlinedButtonTheme,
-      textButtonTheme: _textButtonTheme,
-      inputDecorationTheme: _inputDecorationTheme,
-      bottomNavigationBarTheme: _bottomNavTheme,
-      chipTheme: _chipTheme,
-      floatingActionButtonTheme: _fabTheme,
-      bottomSheetTheme: _bottomSheetTheme,
-      dividerTheme: const DividerThemeData(
-        color: AppColors.outlineVariant,
-        thickness: 1,
-        space: 1,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
+  static const String _fontFamily = 'Poppins';
+
+  static TextStyle _poppins({
+    double? fontSize,
+    FontWeight? fontWeight,
+    Color? color,
+    double? letterSpacing,
+    double? height,
+  }) {
+    return TextStyle(
+      fontFamily: _fontFamily,
+      fontSize: fontSize,
+      fontWeight: fontWeight,
+      color: color,
+      letterSpacing: letterSpacing,
+      height: height,
     );
   }
 
-  // ─── Dark Theme ───
-  static ThemeData get darkTheme {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      colorScheme: const ColorScheme.dark(
-        primary: AppColors.primaryLight,
-        onPrimary: AppColors.primaryDark,
-        primaryContainer: AppColors.primary,
-        secondary: AppColors.secondaryLight,
-        onSecondary: AppColors.secondaryDark,
-        secondaryContainer: AppColors.secondary,
-        surface: AppColors.darkSurface,
-        onSurface: AppColors.darkOnSurface,
-        error: AppColors.error,
-        outline: AppColors.outline,
-      ),
-      scaffoldBackgroundColor: AppColors.darkBackground,
-      textTheme: _textTheme.apply(
-        bodyColor: AppColors.darkOnSurface,
-        displayColor: AppColors.darkOnSurface,
-      ),
-      appBarTheme: _darkAppBarTheme,
-      cardTheme: _cardTheme.copyWith(
-        color: AppColors.darkSurface,
-      ),
-      elevatedButtonTheme: _elevatedButtonTheme,
-      outlinedButtonTheme: _outlinedButtonTheme,
-      textButtonTheme: _textButtonTheme,
-      inputDecorationTheme: _inputDecorationTheme.copyWith(
-        fillColor: AppColors.darkSurfaceVariant,
-      ),
-      bottomNavigationBarTheme: _bottomNavTheme.copyWith(
-        backgroundColor: AppColors.darkSurface,
-      ),
-      chipTheme: _chipTheme,
-      floatingActionButtonTheme: _fabTheme,
-      bottomSheetTheme: _bottomSheetTheme.copyWith(
-        backgroundColor: AppColors.darkSurface,
-      ),
-      snackBarTheme: SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      ),
-    );
-  }
+  static final ThemeData lightTheme = ThemeData(
+    useMaterial3: true,
+    brightness: Brightness.light,
+    fontFamily: _fontFamily,
+    colorScheme: const ColorScheme.light(
+      primary: AppColors.green,
+      onPrimary: AppColors.onPrimary,
+      primaryContainer: AppColors.greenLight,
+      onPrimaryContainer: AppColors.greenDark,
+      secondary: AppColors.accentOrange,
+      onSecondary: AppColors.onSecondary,
+      secondaryContainer: AppColors.accentOrangeLight,
+      onSecondaryContainer: AppColors.ink,
+      error: AppColors.error,
+      onError: AppColors.onError,
+      errorContainer: Color(0xFFFFEBEE),
+      onErrorContainer: Color(0xFF7F1D1D),
+      surface: AppColors.surface,
+      onSurface: AppColors.ink,
+      surfaceContainerHighest: AppColors.surfaceMuted,
+      onSurfaceVariant: AppColors.inkMuted,
+      outline: AppColors.outline,
+      outlineVariant: AppColors.outlineVariant,
+    ),
+    scaffoldBackgroundColor: AppColors.canvas,
+    canvasColor: AppColors.canvas,
+    textTheme: _textTheme,
+    appBarTheme: _appBarTheme,
+    cardTheme: _cardTheme,
+    elevatedButtonTheme: _elevatedButtonTheme,
+    filledButtonTheme: _filledButtonTheme,
+    outlinedButtonTheme: _outlinedButtonTheme,
+    textButtonTheme: _textButtonTheme,
+    iconButtonTheme: _iconButtonTheme,
+    inputDecorationTheme: _inputDecorationTheme,
+    navigationBarTheme: _navigationBarTheme,
+    bottomNavigationBarTheme: _bottomNavigationBarTheme,
+    chipTheme: _chipTheme,
+    floatingActionButtonTheme: _floatingActionButtonTheme,
+    bottomSheetTheme: _bottomSheetTheme,
+    dialogTheme: _dialogTheme,
+    snackBarTheme: _snackBarTheme,
+    switchTheme: _switchTheme,
+    progressIndicatorTheme: _progressIndicatorTheme,
+    checkboxTheme: _checkboxTheme,
+    radioTheme: _radioTheme,
+    dividerTheme: const DividerThemeData(
+      color: AppColors.outlineVariant,
+      thickness: 1,
+      space: 1,
+    ),
+  );
 
-  // ─── Text Theme (Poppins) ───
-  static TextTheme get _textTheme {
-    return GoogleFonts.poppinsTextTheme().copyWith(
-      displayLarge: GoogleFonts.poppins(
-        fontSize: 32,
-        fontWeight: FontWeight.bold,
-        letterSpacing: -0.5,
-      ),
-      displayMedium: GoogleFonts.poppins(
-        fontSize: 28,
-        fontWeight: FontWeight.bold,
-      ),
-      displaySmall: GoogleFonts.poppins(
-        fontSize: 24,
-        fontWeight: FontWeight.w600,
-      ),
-      headlineLarge: GoogleFonts.poppins(
-        fontSize: 22,
-        fontWeight: FontWeight.w600,
-      ),
-      headlineMedium: GoogleFonts.poppins(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-      ),
-      headlineSmall: GoogleFonts.poppins(
-        fontSize: 18,
-        fontWeight: FontWeight.w600,
-      ),
-      titleLarge: GoogleFonts.poppins(
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
-      ),
-      titleMedium: GoogleFonts.poppins(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
-      titleSmall: GoogleFonts.poppins(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-      ),
-      bodyLarge: GoogleFonts.poppins(
-        fontSize: 16,
-        fontWeight: FontWeight.normal,
-      ),
-      bodyMedium: GoogleFonts.poppins(
-        fontSize: 14,
-        fontWeight: FontWeight.normal,
-      ),
-      bodySmall: GoogleFonts.poppins(
-        fontSize: 12,
-        fontWeight: FontWeight.normal,
-        color: AppColors.onSurfaceVariant,
-      ),
-      labelLarge: GoogleFonts.poppins(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-      ),
-      labelMedium: GoogleFonts.poppins(
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
-      ),
-      labelSmall: GoogleFonts.poppins(
-        fontSize: 10,
-        fontWeight: FontWeight.w500,
-      ),
-    );
-  }
-
-  // ─── AppBar ───
-  static AppBarTheme get _lightAppBarTheme => AppBarTheme(
-        backgroundColor: AppColors.primary,
-        foregroundColor: AppColors.onPrimary,
-        elevation: 0,
-        centerTitle: false,
-        titleTextStyle: GoogleFonts.poppins(
+  static TextTheme get _textTheme => TextTheme(
+        displayLarge: _poppins(
+          fontSize: 34,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -1.0,
+          height: 1.15,
+          color: AppColors.ink,
+        ),
+        displayMedium: _poppins(
+          fontSize: 28,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.6,
+          height: 1.2,
+          color: AppColors.ink,
+        ),
+        displaySmall: _poppins(
+          fontSize: 24,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -0.4,
+          height: 1.25,
+          color: AppColors.ink,
+        ),
+        headlineLarge: _poppins(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+        headlineMedium: _poppins(
           fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+        headlineSmall: _poppins(
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+        titleLarge: _poppins(
+          fontSize: 17,
           fontWeight: FontWeight.w600,
-          color: AppColors.onPrimary,
+          color: AppColors.ink,
+        ),
+        titleMedium: _poppins(
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
+        ),
+        titleSmall: _poppins(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
+        ),
+        bodyLarge: _poppins(fontSize: 15, height: 1.5, color: AppColors.ink),
+        bodyMedium: _poppins(fontSize: 14, height: 1.5, color: AppColors.ink),
+        bodySmall:
+            _poppins(fontSize: 12, color: AppColors.inkMuted, height: 1.4),
+        labelLarge: _poppins(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
+        ),
+        labelMedium: _poppins(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: AppColors.ink,
+        ),
+        labelSmall: _poppins(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: AppColors.inkMuted,
         ),
       );
 
-  static AppBarTheme get _darkAppBarTheme => AppBarTheme(
-        backgroundColor: AppColors.darkSurface,
-        foregroundColor: AppColors.darkOnSurface,
+  static AppBarTheme get _appBarTheme => AppBarTheme(
+        backgroundColor: AppColors.canvas,
+        foregroundColor: AppColors.ink,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.poppins(
-          fontSize: 20,
-          fontWeight: FontWeight.w600,
-          color: AppColors.darkOnSurface,
+        titleTextStyle: _poppins(
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
         ),
       );
 
-  // ─── Card ───
   static CardThemeData get _cardTheme => CardThemeData(
         color: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(
-            color: AppColors.outlineVariant,
-            width: 0.5,
-          ),
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLarge),
+          side: const BorderSide(color: AppColors.outlineVariant),
         ),
-        margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        margin: EdgeInsets.zero,
       );
 
-  // ─── Elevated Button ───
+  static ButtonStyle get _actionButtonStyle => ButtonStyle(
+        minimumSize: const WidgetStatePropertyAll<Size>(
+          Size.fromHeight(AppSpacing.controlHeight),
+        ),
+        padding: const WidgetStatePropertyAll<EdgeInsetsGeometry>(
+          EdgeInsets.symmetric(horizontal: AppSpacing.large),
+        ),
+        shape: WidgetStatePropertyAll<OutlinedBorder>(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        textStyle: WidgetStatePropertyAll<TextStyle>(
+          _poppins(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+      );
+
   static ElevatedButtonThemeData get _elevatedButtonTheme =>
       ElevatedButtonThemeData(
-        style: ElevatedButton.styleFrom(
-          backgroundColor: AppColors.primary,
-          foregroundColor: AppColors.onPrimary,
-          elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+        style: _actionButtonStyle.copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith<Color>(
+            (Set<WidgetState> states) => states.contains(WidgetState.disabled)
+                ? AppColors.disabledFill
+                : states.contains(WidgetState.pressed)
+                    ? AppColors.greenDark
+                    : AppColors.green,
           ),
-          textStyle: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+          foregroundColor: WidgetStateProperty.resolveWith<Color>(
+            (Set<WidgetState> states) => states.contains(WidgetState.disabled)
+                ? AppColors.disabledInk
+                : AppColors.onActionPrimary,
           ),
+          elevation: const WidgetStatePropertyAll<double>(0),
+          shadowColor: const WidgetStatePropertyAll<Color>(Colors.transparent),
         ),
       );
 
-  // ─── Outlined Button ───
+  static FilledButtonThemeData get _filledButtonTheme => FilledButtonThemeData(
+        style: _elevatedButtonTheme.style,
+      );
+
   static OutlinedButtonThemeData get _outlinedButtonTheme =>
       OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          side: const BorderSide(color: AppColors.primary),
-          textStyle: GoogleFonts.poppins(
-            fontSize: 16,
-            fontWeight: FontWeight.w600,
+        style: _actionButtonStyle.copyWith(
+          foregroundColor: const WidgetStatePropertyAll<Color>(AppColors.green),
+          backgroundColor:
+              const WidgetStatePropertyAll<Color>(AppColors.surface),
+          side: const WidgetStatePropertyAll<BorderSide>(
+            BorderSide(color: AppColors.green),
           ),
         ),
       );
 
-  // ─── Text Button ───
   static TextButtonThemeData get _textButtonTheme => TextButtonThemeData(
-        style: TextButton.styleFrom(
-          foregroundColor: AppColors.primary,
-          textStyle: GoogleFonts.poppins(
-            fontSize: 14,
-            fontWeight: FontWeight.w600,
+        style: ButtonStyle(
+          foregroundColor: const WidgetStatePropertyAll<Color>(AppColors.green),
+          textStyle: WidgetStatePropertyAll<TextStyle>(
+            _poppins(fontSize: 14, fontWeight: FontWeight.w600),
           ),
         ),
       );
 
-  // ─── Input Decoration ───
+  static IconButtonThemeData get _iconButtonTheme => const IconButtonThemeData(
+        style: ButtonStyle(
+          foregroundColor: WidgetStatePropertyAll<Color>(AppColors.ink),
+        ),
+      );
+
   static InputDecorationTheme get _inputDecorationTheme => InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.surfaceVariant,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.outlineVariant,
-            width: 1,
-          ),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.primary,
-            width: 2,
-          ),
-        ),
-        errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.error,
-            width: 1,
-          ),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: AppColors.error,
-            width: 2,
-          ),
-        ),
+        fillColor: AppColors.surface,
+        isDense: true,
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 16,
+          horizontal: AppSpacing.medium,
+          vertical: 15,
         ),
-        hintStyle: GoogleFonts.poppins(
-          color: AppColors.outline,
+        border: _inputBorder(AppColors.outlineVariant),
+        enabledBorder: _inputBorder(AppColors.outlineVariant),
+        focusedBorder: _inputBorder(AppColors.green, width: 1.8),
+        errorBorder: _inputBorder(AppColors.error),
+        focusedErrorBorder: _inputBorder(AppColors.error, width: 1.8),
+        hintStyle: _poppins(color: AppColors.inkMuted, fontSize: 14),
+        labelStyle: _poppins(color: AppColors.inkMuted, fontSize: 14),
+        floatingLabelStyle: _poppins(
+          color: AppColors.greenDark,
           fontSize: 14,
-        ),
-        labelStyle: GoogleFonts.poppins(
-          color: AppColors.onSurfaceVariant,
-          fontSize: 14,
-        ),
-      );
-
-  // ─── Bottom Navigation Bar ───
-  static BottomNavigationBarThemeData get _bottomNavTheme =>
-      BottomNavigationBarThemeData(
-        backgroundColor: AppColors.surface,
-        selectedItemColor: AppColors.primary,
-        unselectedItemColor: AppColors.outline,
-        type: BottomNavigationBarType.fixed,
-        elevation: 8,
-        selectedLabelStyle: GoogleFonts.poppins(
-          fontSize: 12,
           fontWeight: FontWeight.w600,
         ),
-        unselectedLabelStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          fontWeight: FontWeight.normal,
-        ),
+        errorStyle: _poppins(color: AppColors.error, fontSize: 12),
       );
 
-  // ─── Chip ───
-  static ChipThemeData get _chipTheme => ChipThemeData(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        labelStyle: GoogleFonts.poppins(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-        ),
-      );
+  static OutlineInputBorder _inputBorder(Color color, {double width = 1}) {
+    return OutlineInputBorder(
+      borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
+      borderSide: BorderSide(color: color, width: width),
+    );
+  }
 
-  // ─── FAB ───
-  static FloatingActionButtonThemeData get _fabTheme =>
-      const FloatingActionButtonThemeData(
-        backgroundColor: AppColors.secondary,
-        foregroundColor: AppColors.onSecondary,
-        elevation: 4,
-        shape: CircleBorder(),
-      );
-
-  // ─── Bottom Sheet ───
-  static BottomSheetThemeData get _bottomSheetTheme => BottomSheetThemeData(
+  static NavigationBarThemeData get _navigationBarTheme =>
+      NavigationBarThemeData(
         backgroundColor: AppColors.surface,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 72,
+        indicatorColor: AppColors.greenLight,
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
+          (states) => _poppins(
+            fontSize: 12,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.greenDark
+                : AppColors.inkMuted,
+          ),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected)
+                ? AppColors.greenDark
+                : AppColors.inkMuted,
+          ),
+        ),
+      );
+
+  static BottomNavigationBarThemeData get _bottomNavigationBarTheme =>
+      BottomNavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        selectedItemColor: AppColors.green,
+        unselectedItemColor: AppColors.inkMuted,
+        type: BottomNavigationBarType.fixed,
+        elevation: 0,
+        selectedLabelStyle: _poppins(fontSize: 12, fontWeight: FontWeight.w700),
+        unselectedLabelStyle: _poppins(fontSize: 12),
+      );
+
+  static ChipThemeData get _chipTheme => ChipThemeData(
+        backgroundColor: AppColors.surfaceMuted,
+        disabledColor: AppColors.disabledFill,
+        selectedColor: AppColors.greenLight,
+        secondarySelectedColor: AppColors.greenLight,
+        labelStyle: _poppins(fontSize: 12, fontWeight: FontWeight.w600),
+        secondaryLabelStyle:
+            _poppins(fontSize: 12, fontWeight: FontWeight.w600),
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.small,
+          vertical: AppSpacing.xSmall,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusSmall),
+          side: const BorderSide(color: AppColors.outlineVariant),
+        ),
+      );
+
+  static FloatingActionButtonThemeData get _floatingActionButtonTheme =>
+      const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.accentOrange,
+        foregroundColor: AppColors.onSecondary,
+        elevation: 2,
+        shape: StadiumBorder(),
+      );
+
+  static BottomSheetThemeData get _bottomSheetTheme =>
+      const BottomSheetThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        modalBackgroundColor: AppColors.surface,
+        modalBarrierColor: Color(0x66000000),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(20),
+          ),
         ),
         dragHandleColor: AppColors.outlineVariant,
         showDragHandle: true,
+      );
+
+  static DialogThemeData get _dialogTheme => DialogThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusLarge),
+          side: const BorderSide(color: AppColors.outlineVariant),
+        ),
+        titleTextStyle: _poppins(
+          fontSize: 19,
+          fontWeight: FontWeight.w700,
+          color: AppColors.ink,
+        ),
+        contentTextStyle: _poppins(fontSize: 14, color: AppColors.ink),
+      );
+
+  static SnackBarThemeData get _snackBarTheme => SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: AppColors.ink,
+        contentTextStyle: _poppins(color: AppColors.surface, fontSize: 14),
+        actionTextColor: AppColors.accentOrange,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppSpacing.radiusMedium),
+        ),
+      );
+
+  static SwitchThemeData get _switchTheme => SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> states) => states.contains(WidgetState.disabled)
+              ? AppColors.disabledInk
+              : states.contains(WidgetState.selected)
+                  ? AppColors.surface
+                  : AppColors.inkMuted,
+        ),
+        trackColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> states) => states.contains(WidgetState.disabled)
+              ? AppColors.disabledFill
+              : states.contains(WidgetState.selected)
+                  ? AppColors.green
+                  : AppColors.surfaceMuted,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? AppColors.green
+              : AppColors.outlineVariant,
+        ),
+      );
+
+  static ProgressIndicatorThemeData get _progressIndicatorTheme =>
+      const ProgressIndicatorThemeData(
+        color: AppColors.green,
+        linearTrackColor: AppColors.greenLight,
+        circularTrackColor: AppColors.greenLight,
+      );
+
+  static CheckboxThemeData get _checkboxTheme => CheckboxThemeData(
+        fillColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? AppColors.green
+              : AppColors.surface,
+        ),
+        checkColor: const WidgetStatePropertyAll<Color>(AppColors.surface),
+        side: const BorderSide(color: AppColors.outline),
+      );
+
+  static RadioThemeData get _radioTheme => RadioThemeData(
+        fillColor: WidgetStateProperty.resolveWith<Color>(
+          (Set<WidgetState> states) => states.contains(WidgetState.selected)
+              ? AppColors.green
+              : AppColors.outline,
+        ),
       );
 }

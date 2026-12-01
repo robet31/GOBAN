@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../core/widgets/shimmer_loading.dart';
+import '../../../core/widgets/state_panel.dart';
 import '../../../models/chat_model.dart';
 import '../bloc/chat_bloc.dart';
 import '../bloc/chat_event.dart';
 
-/// Chat screen between customer and technician
+/// Chat screen between customer and technician for a specific order.
 class ChatScreen extends StatefulWidget {
   final String orderId;
   final String currentUserId;
@@ -45,14 +48,15 @@ class _ChatScreenState extends State<ChatScreen> {
         ));
 
     _messageController.clear();
+    final duration = AppMotion.durationFor(context, AppMotion.quick);
+    final curve = AppMotion.curveFor(context, AppMotion.standardCurve);
 
-    // Scroll to bottom
     Future.delayed(const Duration(milliseconds: 200), () {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
           _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
+          duration: duration,
+          curve: curve,
         );
       }
     });
@@ -68,118 +72,128 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(
-        title: const Text('Chat'),
-      ),
-      body: Column(
-        children: [
-          // Messages list
-          Expanded(
-            child: BlocBuilder<ChatBloc, ChatState>(
-              builder: (context, state) {
-                if (state is ChatLoading) {
-                  return ListView.builder(
-                    itemCount: 5,
-                    itemBuilder: (_, __) => const Padding(
-                      padding: EdgeInsets.all(16),
-                      child: ShimmerLoading(height: 40),
-                    ),
-                  );
-                }
-                if (state is ChatLoaded) {
-                  if (state.messages.isEmpty) {
-                    return const Center(
-                      child: Text('Belum ada pesan. Mulai percakapan!'),
-                    );
-                  }
-                  return ListView.builder(
-                    controller: _scrollController,
-                    padding: const EdgeInsets.all(16),
-                    itemCount: state.messages.length,
-                    itemBuilder: (context, index) {
-                      return _ChatBubble(message: state.messages[index]);
-                    },
-                  );
-                }
-                if (state is ChatError) {
-                  return Center(child: Text(state.message));
-                }
-                return const SizedBox.shrink();
-              },
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text('Chat Pesanan'),
+            Text(
+              'Order #${widget.orderId.length >= 8 ? widget.orderId.substring(0, 8).toUpperCase() : widget.orderId}',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
+          ],
+        ),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(
+            children: [
+              Expanded(
+                child: BlocBuilder<ChatBloc, ChatState>(
+                  builder: (context, state) {
+                    if (state is ChatLoading) {
+                      return ListView.builder(
+                        itemCount: 5,
+                        itemBuilder: (_, __) => const Padding(
+                          padding: EdgeInsets.all(16),
+                          child: ShimmerLoading(height: 40),
+                        ),
+                      );
+                    }
+                    if (state is ChatLoaded) {
+                      if (state.messages.isEmpty) {
+                        return const StatePanel(
+                          title: 'Belum ada pesan',
+                          message:
+                              'Mulai percakapan untuk koordinasi lokasi atau keluhan kendaraan.',
+                          icon: Icons.chat_bubble_outline,
+                        );
+                      }
+                      return ListView.builder(
+                        controller: _scrollController,
+                        padding: const EdgeInsets.all(16),
+                        itemCount: state.messages.length,
+                        itemBuilder: (context, index) {
+                          return ChatBubble(message: state.messages[index]);
+                        },
+                      );
+                    }
+                    if (state is ChatError) {
+                      return StatePanel(
+                        title: 'Chat tidak dapat dimuat',
+                        message: state.message,
+                        icon: Icons.error_outline,
+                        tone: StatePanelTone.error,
+                      );
+                    }
+                    return const SizedBox.shrink();
+                  },
+                ),
+              ),
+              _buildInputBar(),
+            ],
           ),
-          // Input bar
-          _buildInputBar(),
-        ],
+        ),
       ),
     );
   }
 
   Widget _buildInputBar() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withAlpha(10),
-            blurRadius: 8,
-            offset: const Offset(0, -2),
-          ),
-        ],
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        border: Border(top: BorderSide(color: AppColors.outlineVariant)),
       ),
       child: SafeArea(
-        child: Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _messageController,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'Ketik pesan...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _messageController,
+                  maxLength: 1000,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: const InputDecoration(
+                    hintText: 'Tulis pesan (maks. 1000 karakter)...',
+                    counterText: '',
                   ),
-                  filled: true,
-                  fillColor: AppColors.surfaceVariant,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
+                  onSubmitted: (_) => _sendMessage(),
                 ),
-                onSubmitted: (_) => _sendMessage(),
               ),
-            ),
-            const SizedBox(width: 8),
-            Container(
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: IconButton(
-                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              IconButton.filled(
+                tooltip: 'Kirim pesan',
+                style: IconButton.styleFrom(
+                  backgroundColor: AppColors.green,
+                  foregroundColor: AppColors.surface,
+                  minimumSize: const Size(48, 48),
+                ),
+                icon: const Icon(Icons.send, size: 20),
                 onPressed: _sendMessage,
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _ChatBubble extends StatelessWidget {
+class ChatBubble extends StatelessWidget {
   final ChatModel message;
 
-  const _ChatBubble({required this.message});
+  const ChatBubble({super.key, required this.message});
 
   @override
   Widget build(BuildContext context) {
     final isMe = message.isMe ?? false;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Row(
         mainAxisAlignment:
             isMe ? MainAxisAlignment.end : MainAxisAlignment.start,
@@ -188,13 +202,13 @@ class _ChatBubble extends StatelessWidget {
           if (!isMe) ...[
             CircleAvatar(
               radius: 14,
-              backgroundColor: AppColors.primary.withAlpha(30),
+              backgroundColor: AppColors.greenLight,
               child: Text(
                 (message.senderName ?? '?')[0].toUpperCase(),
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primary,
+                  color: AppColors.greenDark,
                 ),
               ),
             ),
@@ -202,11 +216,16 @@ class _ChatBubble extends StatelessWidget {
           ],
           Container(
             constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.7,
+              maxWidth: MediaQuery.of(context).size.width * 0.72,
             ),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: isMe ? AppColors.primary : AppColors.surfaceVariant,
+              color: isMe ? AppColors.greenLight : AppColors.surface,
+              border: Border.all(
+                color: isMe
+                    ? AppColors.green.withAlpha(90)
+                    : AppColors.outlineVariant,
+              ),
               borderRadius: BorderRadius.only(
                 topLeft: const Radius.circular(16),
                 topRight: const Radius.circular(16),
@@ -215,22 +234,19 @@ class _ChatBubble extends StatelessWidget {
               ),
             ),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment:
+                  isMe ? CrossAxisAlignment.end : CrossAxisAlignment.start,
               children: [
                 Text(
                   message.message,
-                  style: TextStyle(
-                    color: isMe ? Colors.white : AppColors.onSurface,
-                  ),
+                  style: const TextStyle(color: AppColors.ink),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   Formatters.timeOnly(message.createdAt),
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 10,
-                    color: isMe
-                        ? Colors.white.withAlpha(150)
-                        : AppColors.onSurfaceVariant,
+                    color: AppColors.inkMuted,
                   ),
                 ),
               ],

@@ -1,11 +1,11 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:latlong2/latlong.dart' hide Haversine;
-import '../../../core/constants/api_constants.dart';
 import '../../../core/utils/haversine.dart';
 import '../../../models/technician_profile.dart';
 import '../../../models/location_model.dart';
 import '../../../services/database_service.dart';
 import '../../../services/location_service.dart';
+import '../../../core/constants/api_constants.dart';
 import 'map_event.dart';
 
 /// Map BLoC — manages map markers, user location, and filtering
@@ -32,7 +32,12 @@ class MapBloc extends Bloc<MapEvent, MapState> {
     emit(const MapLoading());
     try {
       // Get user position
-      final userPos = await _locationService.getCurrentPosition();
+      final devicePosition = await _locationService.getCurrentPosition();
+      final userPos = devicePosition ??
+          const LatLng(ApiConstants.defaultLat, ApiConstants.defaultLng);
+      final locationSource = devicePosition == null
+          ? MapLocationSource.mapFallback
+          : MapLocationSource.device;
 
       // Load technicians
       final techRows = await _db.query(
@@ -51,12 +56,10 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       final markers = <MarkerData>[];
 
       for (final tech in technicians) {
-        final dist = Haversine.distance(
-          userPos.latitude,
-          userPos.longitude,
-          tech.lat,
-          tech.lng,
-        );
+        final dist = devicePosition == null
+            ? null
+            : Haversine.distance(
+                userPos.latitude, userPos.longitude, tech.lat, tech.lng);
         markers.add(MarkerData(
           id: 'tech_${tech.id}',
           type: MarkerType.technician,
@@ -74,12 +77,10 @@ class MapBloc extends Bloc<MapEvent, MapState> {
       }
 
       for (final loc in locations) {
-        final dist = Haversine.distance(
-          userPos.latitude,
-          userPos.longitude,
-          loc.lat,
-          loc.lng,
-        );
+        final dist = devicePosition == null
+            ? null
+            : Haversine.distance(
+                userPos.latitude, userPos.longitude, loc.lat, loc.lng);
         markers.add(MarkerData(
           id: 'loc_${loc.id}',
           type: MarkerType.crowdsourced,
@@ -97,6 +98,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
 
       emit(MapLoaded(
         userPosition: userPos,
+        locationSource: locationSource,
         markers: markers,
       ));
     } catch (e) {
@@ -137,6 +139,7 @@ class MapBloc extends Bloc<MapEvent, MapState> {
 
       emit(current.copyWith(
         userPosition: event.position,
+        locationSource: event.source,
         markers: updatedMarkers,
       ));
     }

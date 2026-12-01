@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_motion.dart';
+import '../theme/app_spacing.dart';
+import 'outlined_surface.dart';
 
 /// Shimmer loading skeleton widget
 class ShimmerLoading extends StatefulWidget {
@@ -43,26 +46,39 @@ class _ShimmerLoadingState extends State<ShimmerLoading>
 
   @override
   Widget build(BuildContext context) {
+    if (AppMotion.prefersReducedMotion(context)) {
+      return _buildSkeleton(AppColors.surfaceMuted);
+    }
+
     return AnimatedBuilder(
       animation: _animation,
-      builder: (context, child) {
-        return Container(
-          width: widget.width,
-          height: widget.height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(widget.borderRadius),
-            gradient: LinearGradient(
-              begin: Alignment(_animation.value - 1, 0),
-              end: Alignment(_animation.value + 1, 0),
-              colors: const [
-                AppColors.surfaceVariant,
-                Color(0xFFE8E8E8),
-                AppColors.surfaceVariant,
-              ],
-            ),
-          ),
-        );
-      },
+      builder: (context, child) => _buildSkeleton(
+        null,
+        gradient: LinearGradient(
+          begin: Alignment(_animation.value - 1, 0),
+          end: Alignment(_animation.value + 1, 0),
+          colors: const [
+            AppColors.surfaceMuted,
+            AppColors.surfaceRaised,
+            AppColors.surfaceMuted,
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSkeleton(Color? color, {Gradient? gradient}) {
+    return Semantics(
+      label: 'Memuat',
+      child: Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(widget.borderRadius),
+          gradient: gradient,
+        ),
+      ),
     );
   }
 }
@@ -73,10 +89,13 @@ class ShimmerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+    return OutlinedSurface(
+      margin: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.page,
+        vertical: AppSpacing.small,
+      ),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.zero,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

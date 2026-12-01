@@ -13,10 +13,8 @@ class StorageService {
 
   String get _apiKey => dotenv.env[ApiConstants.imgbbApiKeyKey] ?? '';
 
-  /// Upload an image file to ImgBB
-  /// Returns the URL of the uploaded image
-  Future<String> uploadImage(File file, {int? expiration}) async {
-    final bytes = await file.readAsBytes();
+  /// Upload raw image bytes to ImgBB
+  Future<String> uploadBytes(List<int> bytes, {int? expiration}) async {
     final base64Image = base64Encode(bytes);
 
     final queryParams = <String, dynamic>{
@@ -38,13 +36,20 @@ class StorageService {
       return response.data['data']['url'] as String;
     }
 
-    throw StorageException('Gagal mengupload gambar');
+    throw const StorageException('Gagal mengupload gambar');
   }
 
-  /// Upload image from XFile (image_picker result)
+  /// Upload an image file to ImgBB
+  /// Returns the URL of the uploaded image
+  Future<String> uploadImage(File file, {int? expiration}) async {
+    final bytes = await file.readAsBytes();
+    return uploadBytes(bytes, expiration: expiration);
+  }
+
+  /// Upload image from XFile (image_picker result, cross-platform Web/Mobile)
   Future<String> uploadXFile(XFile xFile, {int? expiration}) async {
-    final file = File(xFile.path);
-    return uploadImage(file, expiration: expiration);
+    final bytes = await xFile.readAsBytes();
+    return uploadBytes(bytes, expiration: expiration);
   }
 
   /// Upload multiple images

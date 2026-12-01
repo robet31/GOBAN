@@ -1,14 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/app_colors.dart';
+
+import '../../../core/router/app_router.dart';
 import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/widgets/bango_mascot.dart';
+import '../../../core/widgets/outlined_surface.dart';
+import '../../../models/user_model.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
+import '../widgets/auth_brand_mark.dart';
+import '../widgets/auth_form_field.dart';
 
-/// Login screen with email and password
+/// Login screen with email and password.
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -31,18 +39,22 @@ class _LoginScreenState extends State<LoginScreen> {
 
   void _onLogin() {
     if (_formKey.currentState?.validate() ?? false) {
-      context.read<AuthBloc>().add(
-            AuthLoginRequested(
-              email: _emailController.text.trim(),
-              password: _passwordController.text,
-            ),
-          );
+      context.read<AuthBloc>().add(AuthLoginRequested(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+          ));
     }
+  }
+
+  Future<void> _routeAuthenticated(UserModel user) async {
+    final route = await AppRouter.resolveLandingRoute(user);
+    if (mounted) context.go(route);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthError) {
@@ -53,179 +65,171 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             );
           } else if (state is AuthAuthenticated) {
-            // Router will handle navigation based on role
-            switch (state.user.role.name) {
-              case 'admin':
-                context.go(Routes.adminDashboard);
-              case 'technician':
-                context.go(Routes.technicianDashboard);
-              default:
-                context.go(Routes.home);
-            }
+            _routeAuthenticated(state.user);
           }
         },
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 60),
-                // Header
-                _buildHeader(),
-                const SizedBox(height: 48),
-                // Form
-                _buildForm(),
-                const SizedBox(height: 24),
-                // Login button
-                _buildLoginButton(),
-                const SizedBox(height: 16),
-                _buildGoogleLoginButton(),
-                const SizedBox(height: 16),
-                // Register link
-                _buildRegisterLink(),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Column(
-      children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(20),
-            child: Image.asset(
-              'assets/logo.png',
-              fit: BoxFit.contain,
-            ),
-          ),
-        ),
-        const SizedBox(height: 24),
-        Text(
-          'Selamat Datang',
-          style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          'Masuk ke akun Goban Anda',
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                color: AppColors.onSurfaceVariant,
-              ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildForm() {
-    return Form(
-      key: _formKey,
-      child: Column(
-        children: [
-          TextFormField(
-            controller: _emailController,
-            keyboardType: TextInputType.emailAddress,
-            validator: Validators.email,
-            decoration: const InputDecoration(
-              labelText: 'Email',
-              hintText: 'contoh@email.com',
-              prefixIcon: Icon(Icons.email_outlined),
-            ),
-          ),
-          const SizedBox(height: 16),
-          TextFormField(
-            controller: _passwordController,
-            obscureText: _obscurePassword,
-            validator: Validators.password,
-            decoration: InputDecoration(
-              labelText: 'Password',
-              hintText: '••••••',
-              prefixIcon: const Icon(Icons.lock_outlined),
-              suffixIcon: IconButton(
-                icon: Icon(
-                  _obscurePassword
-                      ? Icons.visibility_off_outlined
-                      : Icons.visibility_outlined,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 460),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(AppSpacing.page),
+                child: AutofillGroup(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const AuthBrandMark(size: 52),
+                          const SizedBox(width: AppSpacing.small),
+                          Text(
+                            'GO-BAN',
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineMedium
+                                ?.copyWith(
+                                  color: AppColors.greenDark,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: AppSpacing.medium),
+                      const Center(
+                        child: BanGoMascot(
+                          pose: BanGoPose.wave,
+                          width: 120,
+                          height: 120,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.medium),
+                      Text(
+                        'Selamat datang di GO-BAN',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.headlineMedium,
+                      ),
+                      const SizedBox(height: AppSpacing.xSmall),
+                      Text(
+                        'Masuk untuk menemukan bantuan motor di sekitar Anda.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.inkMuted,
+                            ),
+                      ),
+                      const SizedBox(height: AppSpacing.large),
+                      OutlinedSurface(
+                        padding: const EdgeInsets.all(AppSpacing.large),
+                        child: Form(
+                          key: _formKey,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              AuthFormField(
+                                controller: _emailController,
+                                label: 'Email',
+                                hint: 'contoh@email.com',
+                                icon: Icons.mail_outline,
+                                keyboardType: TextInputType.emailAddress,
+                                validator: Validators.email,
+                                autofillHints: const [AutofillHints.email],
+                                textInputAction: TextInputAction.next,
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              AuthFormField(
+                                controller: _passwordController,
+                                label: 'Password',
+                                hint: 'Minimal 6 karakter',
+                                icon: Icons.lock_outline,
+                                obscureText: _obscurePassword,
+                                validator: Validators.password,
+                                autofillHints: const [AutofillHints.password],
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _onLogin(),
+                                suffixIcon: IconButton(
+                                  tooltip: _obscurePassword
+                                      ? 'Tampilkan password'
+                                      : 'Sembunyikan password',
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_off_outlined
+                                        : Icons.visibility_outlined,
+                                  ),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.large),
+                              _LoginButton(onPressed: _onLogin),
+                              const SizedBox(height: AppSpacing.small),
+                              _GoogleButton(),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.medium),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('Belum punya akun?'),
+                          TextButton(
+                            onPressed: () => context.push(Routes.register),
+                            child: const Text('Daftar'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-                onPressed: () {
-                  setState(() => _obscurePassword = !_obscurePassword);
-                },
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }
+}
 
-  Widget _buildLoginButton() {
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        final isLoading = state is AuthLoading;
-        return SizedBox(
-          height: 52,
+class _LoginButton extends StatelessWidget {
+  const _LoginButton({required this.onPressed});
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
+        builder: (context, state) => SizedBox(
+          width: double.infinity,
           child: ElevatedButton(
-            onPressed: isLoading ? null : _onLogin,
-            child: isLoading
+            onPressed: state is AuthLoading ? null : onPressed,
+            child: state is AuthLoading
                 ? const SizedBox(
-                    width: 24,
-                    height: 24,
+                    width: 22,
+                    height: 22,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppColors.onPrimary,
                     ),
                   )
                 : const Text('Masuk'),
           ),
-        );
-      },
-    );
-  }
-
-  Widget _buildRegisterLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Text(
-          'Belum punya akun? ',
-          style: Theme.of(context).textTheme.bodyMedium,
         ),
-        TextButton(
-          onPressed: () => context.push(Routes.register),
-          child: const Text('Daftar'),
-        ),
-      ],
-    );
-  }
+      );
+}
 
-  Widget _buildGoogleLoginButton() {
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        final isLoading = state is AuthLoading;
-        return SizedBox(
-          height: 52,
+class _GoogleButton extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => BlocBuilder<AuthBloc, AuthState>(
+        builder: (context, state) => SizedBox(
+          width: double.infinity,
           child: OutlinedButton.icon(
-            onPressed: isLoading
+            onPressed: state is AuthLoading
                 ? null
                 : () => context
                     .read<AuthBloc>()
                     .add(const AuthGoogleLoginRequested()),
-            icon: const Icon(Icons.account_circle_outlined),
+            icon: const Icon(Icons.g_mobiledata_outlined, size: 26),
             label: const Text('Lanjutkan dengan Google'),
           ),
-        );
-      },
-    );
-  }
+        ),
+      );
 }

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_spacing.dart';
+import 'outlined_surface.dart';
 
 /// Full screen loading overlay
 class LoadingOverlay extends StatelessWidget {
@@ -9,31 +11,29 @@ class LoadingOverlay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      color: Colors.black.withAlpha(100),
-      child: Center(
-        child: Container(
-          padding: const EdgeInsets.all(32),
-          decoration: BoxDecoration(
+    return Semantics(
+      liveRegion: true,
+      label: message ?? 'Memuat',
+      child: Container(
+        color: Colors.black.withAlpha(100),
+        child: Center(
+          child: OutlinedSurface(
+            padding: const EdgeInsets.all(AppSpacing.xLarge),
             color: Theme.of(context).colorScheme.surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: AppColors.elevatedShadow,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(
-                color: AppColors.primary,
-              ),
-              if (message != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  message!,
-                  style: Theme.of(context).textTheme.bodyMedium,
-                  textAlign: TextAlign.center,
-                ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const CircularProgressIndicator(color: AppColors.actionPrimary),
+                if (message != null) ...[
+                  const SizedBox(height: AppSpacing.medium),
+                  Text(
+                    message!,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

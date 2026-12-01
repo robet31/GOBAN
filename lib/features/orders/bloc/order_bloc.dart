@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../../core/constants/enums.dart';
 import '../../../core/utils/haversine.dart';
+import '../../../core/utils/validators.dart';
 import '../../../models/order_model.dart';
 import '../../../services/database_service.dart';
 import '../../../services/notification_service.dart';
@@ -32,24 +35,41 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
 
   Future<void> _onCreate(OrderCreate event, Emitter<OrderState> emit) async {
     emit(const OrderLoading());
+    final validationError = _validateOrderCreate(event);
+    if (validationError != null) {
+      emit(OrderError(validationError));
+      return;
+    }
     try {
+      final customer = await _db.query(
+        "SELECT id FROM users WHERE id = ? AND role = 'customer'",
+        [event.customerId],
+      );
+      if (customer.isEmpty) {
+        emit(const OrderError('Pembuat order harus merupakan customer'));
+        return;
+      }
+
+      final technician = await _eligibleTechnician(
+        event.technicianId,
+        event.serviceType,
+      );
+      if (technician == null) {
+        emit(const OrderError(
+          'Teknisi tidak tersedia atau tidak mendukung layanan ini',
+        ));
+        return;
+      }
+
       final orderId = const Uuid().v4();
       final now = DateTime.now();
 
-      // Calculate distance
-      final techRows = await _db.query(
-        'SELECT lat, lng FROM technician_profiles WHERE id = ?',
-        [event.technicianId],
+      final distanceKm = Haversine.distance(
+        event.customerLat,
+        event.customerLng,
+        (technician['lat'] as num).toDouble(),
+        (technician['lng'] as num).toDouble(),
       );
-      double? distanceKm;
-      if (techRows.isNotEmpty) {
-        distanceKm = Haversine.distance(
-          event.customerLat,
-          event.customerLng,
-          (techRows.first['lat'] as num).toDouble(),
-          (techRows.first['lng'] as num).toDouble(),
-        );
-      }
 
       await _db.execute(
         '''INSERT INTO orders (id, customer_id, technician_id, service_type, 
@@ -77,7 +97,14 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       await _notifications.notifyNewOrder(
         technicianId: event.technicianId,
         serviceType: event.serviceType,
-        distanceKm: distanceKm ?? 0,
+        distanceKm: distanceKm,
+      );
+
+      await _db.recordActivity(
+        actorId: event.customerId,
+        orderId: orderId,
+        action: 'order_created',
+        detail: event.serviceType,
       );
 
       await _db.sync();
@@ -98,8 +125,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       );
 
       emit(OrderCreated(order));
-    } catch (e) {
-      emit(OrderError('Gagal membuat order: $e'));
+    } catch (_) {
+      emit(const OrderError('Order belum dapat dibuat. Silakan coba lagi.'));
     }
   }
 
@@ -131,8 +158,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
 
       final orders = results.map((m) => OrderModel.fromMap(m)).toList();
       emit(OrderHistoryLoaded(orders));
-    } catch (e) {
-      emit(OrderError('Gagal memuat riwayat: $e'));
+    } catch (_) {
+      emit(const OrderError('Riwayat order belum dapat dimuat.'));
     }
   }
 
@@ -161,83 +188,182 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       }
 
       emit(OrderDetailLoaded(OrderModel.fromMap(results.first)));
-    } catch (e) {
-      emit(OrderError('Gagal memuat detail: $e'));
+    } catch (_) {
+      emit(const OrderError('Detail order belum dapat dimuat.'));
     }
   }
 
   Future<void> _onAccept(OrderAccept event, Emitter<OrderState> emit) async {
     try {
+      final order = await _order(event.orderId);
+      if (order == null) {
+        emit(const OrderError('Order tidak ditemukan'));
+        return;
+      }
+      if (order['status'] != OrderStatus.waiting.name ||
+          (order['technician_id'] != null &&
+              order['technician_id'] != event.technicianId)) {
+        emit(const OrderError('Order tidak dapat diterima oleh teknisi ini'));
+        return;
+      }
+      if (await _eligibleTechnician(
+              event.technicianId, order['service_type'] as String) ==
+          null) {
+        emit(const OrderError(
+          'Teknisi tidak tersedia atau tidak mendukung layanan ini',
+        ));
+        return;
+      }
       final now = DateTime.now().toIso8601String();
       await _db.execute(
-        "UPDATE orders SET status = 'accepted', technician_id = ?, accepted_at = ? WHERE id = ?",
-        [event.technicianId, now, event.orderId],
+        '''UPDATE orders SET status = 'accepted', technician_id = ?, accepted_at = ?
+           WHERE id = ? AND status = 'waiting'
+           AND (technician_id IS NULL OR technician_id = ?)''',
+        [event.technicianId, now, event.orderId, event.technicianId],
+      );
+      if (!await _didChange()) {
+        emit(const OrderError('Order tidak dapat diterima oleh teknisi ini'));
+        return;
+      }
+      await _db.recordActivity(
+        actorId: event.technicianId,
+        orderId: event.orderId,
+        action: 'order_accepted',
       );
       await _db.sync();
       add(OrderLoadDetail(event.orderId));
-    } catch (e) {
-      emit(OrderError('Gagal menerima order: $e'));
+    } catch (_) {
+      emit(const OrderError('Order belum dapat diterima. Silakan coba lagi.'));
     }
   }
 
   Future<void> _onReject(OrderReject event, Emitter<OrderState> emit) async {
     try {
+      if (!await _isTechnician(event.technicianId)) {
+        emit(const OrderError('Penolakan hanya dapat dilakukan oleh teknisi'));
+        return;
+      }
       await _db.execute(
-        "UPDATE orders SET status = 'cancelled' WHERE id = ?",
-        [event.orderId],
+        '''UPDATE orders SET technician_id = NULL
+           WHERE id = ? AND technician_id = ? AND status = 'waiting' ''',
+        [event.orderId, event.technicianId],
+      );
+      if (!await _didChange()) {
+        emit(const OrderError('Order tidak dapat ditolak oleh teknisi ini'));
+        return;
+      }
+      await _db.recordActivity(
+        actorId: event.technicianId,
+        orderId: event.orderId,
+        action: 'order_rejected',
       );
       await _db.sync();
-    } catch (e) {
-      emit(OrderError('Gagal menolak order: $e'));
+      add(OrderLoadDetail(event.orderId));
+    } catch (_) {
+      emit(const OrderError('Order belum dapat ditolak. Silakan coba lagi.'));
     }
   }
 
   Future<void> _onStartService(
       OrderStartService event, Emitter<OrderState> emit) async {
     try {
+      if (!await _isTechnician(event.technicianId)) {
+        emit(const OrderError('Servis hanya dapat dimulai oleh teknisi'));
+        return;
+      }
       await _db.execute(
-        "UPDATE orders SET status = 'ongoing' WHERE id = ?",
-        [event.orderId],
+        '''UPDATE orders SET status = 'ongoing'
+           WHERE id = ? AND technician_id = ? AND status = 'accepted' ''',
+        [event.orderId, event.technicianId],
+      );
+      if (!await _didChange()) {
+        emit(const OrderError('Order belum dapat memulai servis'));
+        return;
+      }
+      await _db.recordActivity(
+        actorId: event.technicianId,
+        orderId: event.orderId,
+        action: 'service_started',
       );
       await _db.sync();
       add(OrderLoadDetail(event.orderId));
-    } catch (e) {
-      emit(OrderError('Gagal memulai servis: $e'));
+    } catch (_) {
+      emit(const OrderError('Servis belum dapat dimulai. Silakan coba lagi.'));
     }
   }
 
   Future<void> _onComplete(
       OrderComplete event, Emitter<OrderState> emit) async {
     try {
+      if (event.finalPrice < 0 || event.finalPrice > Validators.maxPrice) {
+        emit(const OrderError('Harga akhir tidak valid'));
+        return;
+      }
+      if (!await _isTechnician(event.technicianId)) {
+        emit(const OrderError('Servis hanya dapat diselesaikan oleh teknisi'));
+        return;
+      }
       final now = DateTime.now().toIso8601String();
       await _db.execute(
-        "UPDATE orders SET status = 'completed', price = ?, completed_at = ? WHERE id = ?",
-        [event.finalPrice, now, event.orderId],
+        '''UPDATE orders SET status = 'completed', price = ?, completed_at = ?
+           WHERE id = ? AND technician_id = ? AND status = 'ongoing' ''',
+        [event.finalPrice, now, event.orderId, event.technicianId],
+      );
+      if (!await _didChange()) {
+        emit(const OrderError('Order belum dapat diselesaikan'));
+        return;
+      }
+
+      await _db.execute(
+        'UPDATE technician_profiles SET total_orders = total_orders + 1 WHERE id = ?',
+        [event.technicianId],
       );
 
-      // Update technician stats
-      await _db.execute(
-        'UPDATE technician_profiles SET total_orders = total_orders + 1 WHERE id = (SELECT technician_id FROM orders WHERE id = ?)',
-        [event.orderId],
+      await _db.recordActivity(
+        actorId: event.technicianId,
+        orderId: event.orderId,
+        action: 'order_completed',
+        detail: 'final_price:${event.finalPrice}',
       );
 
       await _db.sync();
       add(OrderLoadDetail(event.orderId));
-    } catch (e) {
-      emit(OrderError('Gagal menyelesaikan order: $e'));
+    } catch (_) {
+      emit(const OrderError(
+          'Order belum dapat diselesaikan. Silakan coba lagi.'));
     }
   }
 
   Future<void> _onCancel(OrderCancel event, Emitter<OrderState> emit) async {
     try {
+      final customer = await _db.query(
+        "SELECT id FROM users WHERE id = ? AND role = 'customer'",
+        [event.customerId],
+      );
+      if (customer.isEmpty) {
+        emit(
+            const OrderError('Pembatalan hanya dapat dilakukan oleh customer'));
+        return;
+      }
       await _db.execute(
-        "UPDATE orders SET status = 'cancelled' WHERE id = ?",
-        [event.orderId],
+        '''UPDATE orders SET status = 'cancelled'
+           WHERE id = ? AND customer_id = ? AND status = 'waiting' ''',
+        [event.orderId, event.customerId],
+      );
+      if (!await _didChange()) {
+        emit(const OrderError('Order tidak dapat dibatalkan'));
+        return;
+      }
+      await _db.recordActivity(
+        actorId: event.customerId,
+        orderId: event.orderId,
+        action: 'order_cancelled',
       );
       await _db.sync();
       add(OrderLoadDetail(event.orderId));
-    } catch (e) {
-      emit(OrderError('Gagal membatalkan order: $e'));
+    } catch (_) {
+      emit(
+          const OrderError('Order belum dapat dibatalkan. Silakan coba lagi.'));
     }
   }
 
@@ -256,8 +382,8 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       );
       final orders = results.map((m) => OrderModel.fromMap(m)).toList();
       emit(OrderIncomingLoaded(orders));
-    } catch (e) {
-      emit(OrderError('Gagal memuat order masuk: $e'));
+    } catch (_) {
+      emit(const OrderError('Order masuk belum dapat dimuat.'));
     }
   }
 
@@ -266,7 +392,10 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
     emit(const OrderLoading());
     try {
       final orders = await _db.query(
-        'SELECT technician_id, status FROM orders WHERE id = ? AND customer_id = ?',
+        '''SELECT o.technician_id, o.status
+           FROM orders o
+           INNER JOIN users u ON u.id = o.customer_id
+           WHERE o.id = ? AND o.customer_id = ? AND u.role = 'customer' ''',
         [event.orderId, event.reviewerId],
       );
       if (orders.isEmpty ||
@@ -279,6 +408,28 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
       final technicianId = orders.first['technician_id'] as String?;
       if (technicianId == null) {
         emit(const OrderError('Teknisi pada order tidak ditemukan'));
+        return;
+      }
+
+      if (event.rating < 1 || event.rating > 5) {
+        emit(const OrderError('Rating harus antara 1 dan 5'));
+        return;
+      }
+      final commentError = Validators.optionalText(
+        event.comment,
+        maxLength: Validators.maxOrderDescriptionLength,
+        fieldName: 'Komentar',
+      );
+      if (commentError != null) {
+        emit(OrderError(commentError));
+        return;
+      }
+      final existingReview = await _db.query(
+        'SELECT id FROM reviews WHERE order_id = ?',
+        [event.orderId],
+      );
+      if (existingReview.isNotEmpty) {
+        emit(const OrderError('Review untuk order ini sudah dikirim'));
         return;
       }
 
@@ -304,10 +455,95 @@ class OrderBloc extends Bloc<OrderEvent, OrderState> {
            WHERE id = ?''',
         [technicianId],
       );
+      await _db.recordActivity(
+        actorId: event.reviewerId,
+        orderId: event.orderId,
+        action: 'review_submitted',
+        detail: 'rating:${event.rating}',
+      );
       await _db.sync();
       emit(const OrderReviewSubmitted());
-    } catch (e) {
-      emit(OrderError('Gagal mengirim review: $e'));
+    } catch (_) {
+      emit(const OrderError('Review belum dapat dikirim. Silakan coba lagi.'));
     }
+  }
+
+  Future<Map<String, dynamic>?> _order(String orderId) async {
+    final orders = await _db.query(
+      'SELECT id, technician_id, service_type, status FROM orders WHERE id = ?',
+      [orderId],
+    );
+    return orders.isEmpty ? null : orders.first;
+  }
+
+  Future<bool> _isTechnician(String userId) async {
+    final users = await _db.query(
+      "SELECT id FROM users WHERE id = ? AND role = 'technician'",
+      [userId],
+    );
+    return users.isNotEmpty;
+  }
+
+  Future<Map<String, dynamic>?> _eligibleTechnician(
+    String technicianId,
+    String serviceType,
+  ) async {
+    final profiles = await _db.query(
+      '''SELECT tp.lat, tp.lng, tp.services
+         FROM technician_profiles tp
+         INNER JOIN users u ON u.id = tp.id
+         WHERE tp.id = ? AND u.role = 'technician'
+         AND tp.is_online = 1 AND tp.is_verified = 1''',
+      [technicianId],
+    );
+    if (profiles.isEmpty) return null;
+
+    final services = profiles.first['services'];
+    if (services is! String) return null;
+    try {
+      final decoded = jsonDecode(services);
+      if (decoded is! List || !decoded.contains(serviceType)) return null;
+    } on FormatException {
+      return null;
+    }
+    return profiles.first;
+  }
+
+  Future<bool> _didChange() async {
+    final result = await _db.query('SELECT changes() AS count');
+    return (result.single['count'] as num) == 1;
+  }
+
+  String? _validateOrderCreate(OrderCreate event) {
+    if (event.customerId.trim().isEmpty || event.technicianId.trim().isEmpty) {
+      return 'Data order tidak valid';
+    }
+    if (!ServiceType.values
+        .map((service) => service.dbValue)
+        .contains(event.serviceType)) {
+      return 'Jenis layanan tidak valid';
+    }
+    if (!event.customerLat.isFinite ||
+        !event.customerLng.isFinite ||
+        event.customerLat < -90 ||
+        event.customerLat > 90 ||
+        event.customerLng < -180 ||
+        event.customerLng > 180) {
+      return 'Lokasi order tidak valid';
+    }
+    if (event.price != null &&
+        (event.price! < 0 || event.price! > Validators.maxPrice)) {
+      return 'Harga order tidak valid';
+    }
+    return Validators.optionalText(
+          event.description,
+          maxLength: Validators.maxOrderDescriptionLength,
+          fieldName: 'Detail kerusakan',
+        ) ??
+        Validators.optionalText(
+          event.customerAddress,
+          maxLength: Validators.maxAddressLength,
+          fieldName: 'Alamat',
+        );
   }
 }

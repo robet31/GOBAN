@@ -2,9 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../core/theme/app_colors.dart';
-import '../../../core/utils/formatters.dart';
+
 import '../../../core/constants/enums.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/bango_mascot.dart';
+import '../../../core/widgets/outlined_surface.dart';
+import '../../../core/widgets/state_panel.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../../models/order_model.dart';
 import '../../../services/payment_service.dart';
 import '../../auth/bloc/auth_bloc.dart';
@@ -13,7 +19,7 @@ import '../bloc/order_bloc.dart';
 import '../bloc/order_event.dart';
 import '../widgets/review_form.dart';
 
-/// Payment confirmation and review screen
+/// Payment confirmation and review screen.
 class PaymentScreen extends StatefulWidget {
   final String orderId;
 
@@ -52,7 +58,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
       final url = await PaymentService.instance.createCheckoutSession(
         orderId: order.id,
-        amount: order.price ?? 15000,
+        amount:
+            (order.price != null && order.price! > 0) ? order.price! : 15000,
         customerName: customerName,
         customerPhone: customerPhone,
         customerEmail: customerEmail,
@@ -61,19 +68,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
       final uri = Uri.parse(url);
       if (await canLaunchUrl(uri)) {
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-        setState(() {
-          _checkoutUrl = url;
-          _isPaying = false;
-        });
+        if (mounted) {
+          setState(() {
+            _checkoutUrl = url;
+            _isPaying = false;
+          });
+        }
       } else {
-        throw Exception('Tidak dapat membuka link pembayaran di peramban');
+        throw const PaymentException('Link pembayaran tidak dapat dibuka.');
       }
-    } catch (e) {
-      setState(() => _isPaying = false);
+    } catch (_) {
       if (mounted) {
+        setState(() => _isPaying = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal membuat pembayaran: $e'),
+          const SnackBar(
+            content: Text('Pembayaran belum dapat dibuat. Silakan coba lagi.'),
             backgroundColor: AppColors.error,
           ),
         );
@@ -84,13 +93,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.canvas,
       appBar: AppBar(title: const Text('Pembayaran')),
       body: BlocConsumer<OrderBloc, OrderState>(
         listener: (context, state) {
           if (state is OrderReviewSubmitted) {
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
-                content: Text('Review berhasil dikirim.'),
+                content: Text('Ulasan berhasil dikirim!'),
                 backgroundColor: AppColors.success,
               ),
             );
@@ -99,8 +109,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
             setState(() => _isSubmitting = false);
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                  content: Text(state.message),
-                  backgroundColor: AppColors.error),
+                content: Text(state.message),
+                backgroundColor: AppColors.error,
+              ),
             );
           }
         },
@@ -112,15 +123,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
             return _buildContent(state.order);
           }
           if (state is OrderError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(20),
-                child: Text(
-                  state.message,
-                  style: const TextStyle(color: AppColors.error),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+            return StatePanel(
+              title: 'Pembayaran tidak dapat dimuat',
+              message: state.message,
+              icon: Icons.receipt_long_outlined,
+              tone: StatePanelTone.error,
             );
           }
           return const SizedBox.shrink();
@@ -132,214 +139,245 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _buildContent(OrderModel order) {
     final isTransfer = order.paymentMethod == PaymentMethod.transfer;
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Payment summary card
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGradient,
-              borderRadius: BorderRadius.circular(20),
-            ),
+    return SafeArea(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(AppSpacing.medium),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const Text(
-                  'Total Pembayaran',
-                  style: TextStyle(color: Colors.white70, fontSize: 14),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  order.price != null ? Formatters.rupiah(order.price!) : '-',
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 36,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withAlpha(30),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    order.paymentMethod?.label ?? 'Tunai',
-                    style: const TextStyle(color: Colors.white, fontSize: 12),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 24),
-          // Detail breakdown
-          Text(
-            'Rincian',
-            style: Theme.of(context).textTheme.titleLarge,
-          ),
-          const SizedBox(height: 12),
-          _detailRow('Layanan', order.serviceLabel),
-          if (order.technicianName != null)
-            _detailRow('Teknisi', order.technicianName!),
-          if (order.distanceKm != null)
-            _detailRow('Jarak', Formatters.distanceKm(order.distanceKm!)),
-          _detailRow('Waktu', Formatters.dateTimeIndonesian(order.createdAt)),
-          const Divider(height: 24),
-          _detailRow(
-            'Total',
-            order.price != null ? Formatters.rupiah(order.price!) : '-',
-            isBold: true,
-          ),
-          const SizedBox(height: 32),
-          // Confirm payment button
-          if (!_isConfirmed) ...[
-            if (isTransfer) ...[
-              if (_checkoutUrl == null) ...[
-                SizedBox(
-                  width: double.infinity,
-                  height: 56,
-                  child: ElevatedButton.icon(
-                    onPressed:
-                        _isPaying ? null : () => _processIpaymuPayment(order),
-                    icon: _isPaying
-                        ? const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : const Icon(Icons.payment),
-                    label: Text(
-                      _isPaying
-                          ? 'Membuat Tagihan...'
-                          : 'Bayar Sekarang (iPaymu)',
-                      style: const TextStyle(fontSize: 18),
-                    ),
-                  ),
-                ),
-              ] else ...[
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: AppColors.primary.withAlpha(15),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primary.withAlpha(40)),
-                  ),
+                OutlinedSurface(
+                  padding: const EdgeInsets.all(AppSpacing.large),
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.hourglass_empty,
-                          color: AppColors.primary, size: 40),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Menunggu Pembayaran iPaymu',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      const Text(
-                        'Halaman pembayaran telah dibuka di peramban Anda. Silakan lakukan pembayaran simulasi.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
-                      ),
-                      const SizedBox(height: 16),
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton(
-                              onPressed: () async {
-                                final uri = Uri.parse(_checkoutUrl!);
-                                if (await canLaunchUrl(uri)) {
-                                  await launchUrl(uri,
-                                      mode: LaunchMode.externalApplication);
-                                }
-                              },
-                              child: const Text('Buka Ulang Link'),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Total Pembayaran',
+                                  style: Theme.of(context).textTheme.labelLarge,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  order.price != null && order.price! > 0
+                                      ? Formatters.rupiah(order.price!)
+                                      : 'Ditentukan teknisi',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .displaySmall
+                                      ?.copyWith(color: AppColors.green),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ElevatedButton(
-                              onPressed: () {
-                                setState(() => _isConfirmed = true);
-                              },
-                              child: const Text('Saya Sudah Bayar'),
-                            ),
+                          StatusPill(
+                            label: _isConfirmed
+                                ? (isTransfer
+                                    ? 'Menunggu verifikasi'
+                                    : 'Terkonfirmasi')
+                                : 'Menunggu konfirmasi',
+                            color: _isConfirmed && !isTransfer
+                                ? AppColors.green
+                                : AppColors.statusOrange,
+                            icon: _isConfirmed && !isTransfer
+                                ? Icons.check_circle_outline
+                                : Icons.hourglass_top,
                           ),
                         ],
+                      ),
+                      const SizedBox(height: AppSpacing.small),
+                      Text(
+                        'Metode: ${order.paymentMethod?.label ?? 'Tunai'}',
+                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                              color: AppColors.inkMuted,
+                            ),
                       ),
                     ],
                   ),
                 ),
-              ],
-            ] else ...[
-              SizedBox(
-                width: double.infinity,
-                height: 56,
-                child: ElevatedButton(
-                  onPressed: () {
-                    setState(() => _isConfirmed = true);
-                  },
-                  child: const Text(
-                    'Konfirmasi Pembayaran',
-                    style: TextStyle(fontSize: 18),
+                const SizedBox(height: AppSpacing.medium),
+                OutlinedSurface(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Rincian',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 12),
+                      _detailRow('Layanan', order.serviceLabel),
+                      if (order.technicianName != null)
+                        _detailRow('Teknisi', order.technicianName!),
+                      if (order.distanceKm != null)
+                        _detailRow(
+                            'Jarak', Formatters.distanceKm(order.distanceKm!)),
+                      _detailRow('Waktu',
+                          Formatters.dateTimeIndonesian(order.createdAt)),
+                      const Divider(height: 22),
+                      _detailRow(
+                        'Total',
+                        order.price != null && order.price! > 0
+                            ? Formatters.rupiah(order.price!)
+                            : '-',
+                        isBold: true,
+                      ),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ] else ...[
-            // Show review form after confirmation
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: AppColors.success.withAlpha(10),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.success.withAlpha(40)),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.check_circle,
-                      color: AppColors.success, size: 28),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'Pembayaran dikonfirmasi!',
-                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                            color: AppColors.success,
+                const SizedBox(height: AppSpacing.medium),
+                if (isTransfer)
+                  OutlinedSurface(
+                    color: AppColors.statusOrangeLight,
+                    borderSide: BorderSide.none,
+                    padding: const EdgeInsets.all(12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(
+                          Icons.info_outline,
+                          size: 18,
+                          color: AppColors.statusOrange,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Transfer iPaymu pada versi ini belum terhubung ke webhook verifikasi otomatis. Status tetap menunggu konfirmasi sampai diperiksa.',
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color: AppColors.ink,
+                                    ),
                           ),
+                        ),
+                      ],
                     ),
                   ),
+                const SizedBox(height: AppSpacing.medium),
+                if (!_isConfirmed) ...[
+                  if (isTransfer) ...[
+                    if (_checkoutUrl == null)
+                      ElevatedButton.icon(
+                        onPressed: _isPaying
+                            ? null
+                            : () => _processIpaymuPayment(order),
+                        icon: _isPaying
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.payment),
+                        label: Text(
+                          _isPaying
+                              ? 'Membuat Tagihan...'
+                              : 'Bayar Sekarang (iPaymu)',
+                        ),
+                      )
+                    else
+                      OutlinedSurface(
+                        child: Column(
+                          children: [
+                            const BanGoMascot(
+                              pose: BanGoPose.thinking,
+                              width: 110,
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Menunggu Pembayaran iPaymu',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Halaman pembayaran telah dibuka di peramban Anda.',
+                              textAlign: TextAlign.center,
+                              style: Theme.of(context).textTheme.bodySmall,
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: OutlinedButton(
+                                    onPressed: () async {
+                                      final uri = Uri.parse(_checkoutUrl!);
+                                      if (await canLaunchUrl(uri)) {
+                                        await launchUrl(uri,
+                                            mode:
+                                                LaunchMode.externalApplication);
+                                      }
+                                    },
+                                    child: const Text('Buka Ulang'),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: ElevatedButton(
+                                    onPressed: () =>
+                                        setState(() => _isConfirmed = true),
+                                    child: const Text('Saya Sudah Bayar'),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                  ] else
+                    ElevatedButton(
+                      onPressed: () => setState(() => _isConfirmed = true),
+                      child: const Text('Konfirmasi Pembayaran Tunai'),
+                    ),
+                ] else ...[
+                  OutlinedSurface(
+                    color: AppColors.greenLight,
+                    borderSide: BorderSide.none,
+                    child: Row(
+                      children: [
+                        const BanGoMascot(
+                          pose: BanGoPose.thumbsUp,
+                          width: 56,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            isTransfer
+                                ? 'Konfirmasi manual dicatat. Silakan beri ulasan layanan.'
+                                : 'Pembayaran tunai dikonfirmasi! Silakan beri ulasan.',
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleSmall
+                                ?.copyWith(color: AppColors.greenDark),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.medium),
+                  ReviewForm(
+                    isLoading: _isSubmitting,
+                    onSubmit: (rating, comment) {
+                      final authState = context.read<AuthBloc>().state;
+                      if (authState is! AuthAuthenticated) return;
+                      setState(() => _isSubmitting = true);
+                      context.read<OrderBloc>().add(OrderSubmitReview(
+                            orderId: order.id,
+                            reviewerId: authState.user.id,
+                            rating: rating,
+                            comment: comment,
+                          ));
+                    },
+                  ),
                 ],
-              ),
+                const SizedBox(height: 24),
+              ],
             ),
-            const SizedBox(height: 24),
-            ReviewForm(
-              isLoading: _isSubmitting,
-              onSubmit: (rating, comment) {
-                final authState = context.read<AuthBloc>().state;
-                if (authState is! AuthAuthenticated) return;
-                setState(() => _isSubmitting = true);
-                context.read<OrderBloc>().add(OrderSubmitReview(
-                      orderId: order.id,
-                      reviewerId: authState.user.id,
-                      rating: rating,
-                      comment: comment,
-                    ));
-              },
-            ),
-          ],
-          const SizedBox(height: 32),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -354,15 +392,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
             label,
             style: isBold
                 ? Theme.of(context).textTheme.titleMedium
-                : Theme.of(context).textTheme.bodyMedium,
+                : Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: AppColors.inkMuted,
+                    ),
           ),
           Text(
             value,
             style: isBold
-                ? Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: AppColors.primary,
-                    )
-                : Theme.of(context).textTheme.bodyMedium,
+                ? Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(color: AppColors.green)
+                : Theme.of(context).textTheme.titleSmall,
           ),
         ],
       ),

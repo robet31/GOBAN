@@ -61,31 +61,39 @@ class OrderAccept extends OrderEvent {
 
 class OrderReject extends OrderEvent {
   final String orderId;
-  const OrderReject(this.orderId);
+  final String technicianId;
+  const OrderReject({required this.orderId, required this.technicianId});
   @override
-  List<Object?> get props => [orderId];
+  List<Object?> get props => [orderId, technicianId];
 }
 
 class OrderStartService extends OrderEvent {
   final String orderId;
-  const OrderStartService(this.orderId);
+  final String technicianId;
+  const OrderStartService({required this.orderId, required this.technicianId});
   @override
-  List<Object?> get props => [orderId];
+  List<Object?> get props => [orderId, technicianId];
 }
 
 class OrderComplete extends OrderEvent {
   final String orderId;
+  final String technicianId;
   final int finalPrice;
-  const OrderComplete({required this.orderId, required this.finalPrice});
+  const OrderComplete({
+    required this.orderId,
+    required this.technicianId,
+    required this.finalPrice,
+  });
   @override
-  List<Object?> get props => [orderId, finalPrice];
+  List<Object?> get props => [orderId, technicianId, finalPrice];
 }
 
 class OrderCancel extends OrderEvent {
   final String orderId;
-  const OrderCancel(this.orderId);
+  final String customerId;
+  const OrderCancel({required this.orderId, required this.customerId});
   @override
-  List<Object?> get props => [orderId];
+  List<Object?> get props => [orderId, customerId];
 }
 
 class OrderLoadIncoming extends OrderEvent {

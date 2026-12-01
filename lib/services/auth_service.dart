@@ -5,7 +5,9 @@ import 'package:google_sign_in/google_sign_in.dart';
 import 'package:uuid/uuid.dart';
 import '../core/constants/api_constants.dart';
 import '../core/constants/enums.dart';
+import '../core/utils/validators.dart';
 import '../models/user_model.dart';
+import '../models/technician_profile.dart';
 import 'database_service.dart';
 
 /// Custom authentication service using JWT stored in secure storage
@@ -86,13 +88,23 @@ class AuthService {
     required String role,
     String? phone,
   }) async {
+    if (role != UserRole.customer.name && role != UserRole.technician.name) {
+      throw const AuthException(
+          'Role ini tidak dapat didaftarkan secara publik');
+    }
+    final fullNameError = Validators.fullName(fullName);
+    if (fullNameError != null) throw AuthException(fullNameError);
+    final phoneError =
+        phone == null || phone.trim().isEmpty ? null : Validators.phone(phone);
+    if (phoneError != null) throw AuthException(phoneError);
+
     // Check if email already exists
     final existing = await _db.query(
       'SELECT id FROM users WHERE email = ?',
       [email],
     );
     if (existing.isNotEmpty) {
-      throw AuthException('Email sudah terdaftar');
+      throw const AuthException('Email sudah terdaftar');
     }
 
     // Check if phone already exists
@@ -102,7 +114,7 @@ class AuthService {
         [phone],
       );
       if (existingPhone.isNotEmpty) {
-        throw AuthException('Nomor HP sudah terdaftar');
+        throw const AuthException('Nomor HP sudah terdaftar');
       }
     }
 
@@ -148,13 +160,13 @@ class AuthService {
     );
 
     if (results.isEmpty) {
-      throw AuthException('Email atau password salah');
+      throw const AuthException('Email atau password salah');
     }
 
     final userData = results.first;
 
     if ((userData['is_banned'] as int? ?? 0) == 1) {
-      throw AuthException('Akun Anda telah dinonaktifkan');
+      throw const AuthException('Akun Anda telah dinonaktifkan');
     }
 
     final user = UserModel.fromMap(userData);
@@ -274,7 +286,7 @@ class AuthService {
       final user = UserModel.fromMap(results.first);
       if (user.isBanned) {
         await logout();
-        throw AuthException('Akun Anda telah dinonaktifkan');
+        throw const AuthException('Akun Anda telah dinonaktifkan');
       }
 
       _currentUser = user;
@@ -292,7 +304,17 @@ class AuthService {
     String? phone,
     String? avatarUrl,
   }) async {
-    if (_currentUser == null) throw AuthException('Belum login');
+    if (_currentUser == null) throw const AuthException('Belum login');
+
+    final fullNameError =
+        fullName == null ? null : Validators.fullName(fullName);
+    if (fullNameError != null) throw AuthException(fullNameError);
+    final phoneError =
+        phone == null || phone.trim().isEmpty ? null : Validators.phone(phone);
+    if (phoneError != null) throw AuthException(phoneError);
+    if (avatarUrl != null && avatarUrl.length > 2048) {
+      throw const AuthException('URL foto profil terlalu panjang');
+    }
 
     final updates = <String>[];
     final params = <dynamic>[];
@@ -328,12 +350,59 @@ class AuthService {
     return _currentUser!;
   }
 
+  /// Applies a customer or new technician's profile and refreshes the session.
+  Future<UserModel> submitTechnicianApplication(
+    TechnicianProfile profile,
+  ) async {
+    final currentUser = _currentUser;
+    if (currentUser == null) throw const AuthException('Belum login');
+    if (profile.id != currentUser.id ||
+        (currentUser.role != UserRole.customer &&
+            currentUser.role != UserRole.technician)) {
+      throw const AuthException('Tidak diizinkan mendaftar sebagai teknisi');
+    }
+    final shopNameError = Validators.shopName(profile.shopName);
+    if (shopNameError != null) throw AuthException(shopNameError);
+    final addressError = Validators.optionalText(
+      profile.address,
+      maxLength: Validators.maxAddressLength,
+      fieldName: 'Alamat',
+    );
+    if (addressError != null) throw AuthException(addressError);
+    if (!profile.lat.isFinite ||
+        !profile.lng.isFinite ||
+        profile.lat < -90 ||
+        profile.lat > 90 ||
+        profile.lng < -180 ||
+        profile.lng > 180) {
+      throw const AuthException('Koordinat toko tidak valid');
+    }
+    if (profile.services.isEmpty ||
+        profile.services.length > 10 ||
+        profile.services.any(
+          (service) => service.trim().isEmpty || service.length > 64,
+        )) {
+      throw const AuthException('Layanan toko tidak valid');
+    }
+    if (profile.priceEstimate != null &&
+        (profile.priceEstimate! <= 0 ||
+            profile.priceEstimate! > Validators.maxPrice)) {
+      throw const AuthException('Harga estimasi tidak valid');
+    }
+
+    final promotedUser = await _db.submitTechnicianApplication(profile);
+    await _saveSession(promotedUser);
+    _currentUser = promotedUser;
+    await _db.sync();
+    return promotedUser;
+  }
+
   /// Change password
   Future<void> changePassword({
     required String currentPassword,
     required String newPassword,
   }) async {
-    if (_currentUser == null) throw AuthException('Belum login');
+    if (_currentUser == null) throw const AuthException('Belum login');
 
     final currentHash = _hashPassword(currentPassword);
     final results = await _db.query(
@@ -342,7 +411,7 @@ class AuthService {
     );
 
     if (results.isEmpty) {
-      throw AuthException('Password lama salah');
+      throw const AuthException('Password lama salah');
     }
 
     final newHash = _hashPassword(newPassword);

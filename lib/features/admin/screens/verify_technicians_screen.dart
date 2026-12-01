@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:go_router/go_router.dart';
+
+import '../../../core/constants/enums.dart';
+import '../../../core/router/routes.dart';
 import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/bango_mascot.dart';
+import '../../../core/widgets/error_screen.dart';
+import '../../../core/widgets/outlined_surface.dart';
+import '../../../core/widgets/state_panel.dart';
+import '../../../core/widgets/status_badge.dart';
+import '../../../models/technician_profile.dart';
 import '../../../services/database_service.dart';
 import '../../../services/notification_service.dart';
-import '../../../models/technician_profile.dart';
+import '../widgets/admin_shell.dart';
 
-/// Admin screen to verify pending technician registrations
+/// Admin screen to verify pending technician registrations.
 class VerifyTechniciansScreen extends StatefulWidget {
   const VerifyTechniciansScreen({super.key});
 
@@ -19,6 +27,7 @@ class VerifyTechniciansScreen extends StatefulWidget {
 class _VerifyTechniciansScreenState extends State<VerifyTechniciansScreen> {
   List<Map<String, dynamic>> _pendingTechnicians = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -27,7 +36,10 @@ class _VerifyTechniciansScreenState extends State<VerifyTechniciansScreen> {
   }
 
   Future<void> _loadPending() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final results = await DatabaseService.instance.query(
         '''SELECT tp.*, u.full_name, u.email, u.phone
@@ -36,157 +48,280 @@ class _VerifyTechniciansScreenState extends State<VerifyTechniciansScreen> {
            WHERE tp.is_verified = 0
            ORDER BY tp.created_at DESC''',
       );
-      setState(() => _pendingTechnicians = results);
-    } catch (e) {
-      // Handle error
+      if (mounted) setState(() => _pendingTechnicians = results);
+    } catch (_) {
+      if (mounted) {
+        setState(
+            () => _error = 'Daftar verifikasi teknisi tidak dapat dimuat.');
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
-  Future<void> _approve(String techId) async {
+  Future<void> _approve(String techId, String shopName) async {
     await DatabaseService.instance.execute(
       'UPDATE technician_profiles SET is_verified = 1 WHERE id = ?',
       [techId],
     );
     await DatabaseService.instance.sync();
     await NotificationService().notifyTechnicianVerified(technicianId: techId);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$shopName disetujui dan siap menerima order.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
     _loadPending();
   }
 
-  Future<void> _reject(String techId) async {
+  Future<void> _confirmAndReject(String techId, String shopName) async {
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Tolak pendaftaran teknisi?'),
+            content: Text(
+              'Penolakan akan menghapus baris profil "$shopName" dari tabel teknisi dan tidak menyimpan alasan penolakan.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                style:
+                    ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Hapus & Tolak'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+
     await DatabaseService.instance.execute(
       'DELETE FROM technician_profiles WHERE id = ?',
       [techId],
     );
     await DatabaseService.instance.sync();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Profil $shopName ditolak dan dihapus.')),
+      );
+    }
     _loadPending();
+  }
+
+  void _previewDocument(String label, String url) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text('Dokumen $label'),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420, maxHeight: 420),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Image.network(
+              url,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const SizedBox(
+                  height: 180,
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              },
+              errorBuilder: (_, __, ___) => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.broken_image_outlined,
+                        size: 40, color: AppColors.error),
+                    SizedBox(height: 8),
+                    Text('Gambar tidak dapat dimuat.'),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Tutup'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Verifikasi Teknisi')),
+    return AdminShell(
+      title: 'Verifikasi Teknisi',
+      currentRoute: Routes.adminVerifyTechnicians,
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          icon: const Icon(Icons.refresh),
+          onPressed: _loadPending,
+        ),
+      ],
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _pendingTechnicians.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle,
-                          size: 64, color: AppColors.success),
-                      SizedBox(height: 16),
-                      Text('Semua teknisi sudah diverifikasi! 🎉'),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadPending,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _pendingTechnicians.length,
-                    itemBuilder: (context, index) {
-                      final tech = _pendingTechnicians[index];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Header
-                              Row(
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor:
-                                        AppColors.primary.withAlpha(30),
-                                    child: const Icon(Icons.person,
-                                        color: AppColors.primary),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+          : _error != null
+              ? ErrorScreen(message: _error!, onRetry: _loadPending)
+              : _pendingTechnicians.isEmpty
+                  ? const StatePanel(
+                      title: 'Antrean teknisi kosong',
+                      message:
+                          'Tidak ada pendaftaran yang menunggu verifikasi.',
+                      icon: Icons.check_circle_outline,
+                      tone: StatePanelTone.success,
+                      mascotPose: BanGoPose.thinking,
+                    )
+                  : Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 880),
+                        child: RefreshIndicator(
+                          onRefresh: _loadPending,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(AppSpacing.medium),
+                            itemCount: _pendingTechnicians.length,
+                            itemBuilder: (context, index) {
+                              final tech = _pendingTechnicians[index];
+                              final shopName = (tech['shop_name'] as String?) ??
+                                  (tech['full_name'] as String?) ??
+                                  'Teknisi';
+                              final services =
+                                  TechnicianProfile.deserializeServices(
+                                      tech['services']);
+                              final price = tech['price_estimate'] as int?;
+
+                              return OutlinedSurface(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding:
+                                    const EdgeInsets.all(AppSpacing.medium),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Text(
-                                          tech['full_name'] ?? 'Unknown',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .titleMedium,
+                                        const CircleAvatar(
+                                          backgroundColor: AppColors.greenLight,
+                                          child: Icon(Icons.store,
+                                              color: AppColors.greenDark),
                                         ),
-                                        Text(
-                                          tech['email'] ?? '',
-                                          style: Theme.of(context)
-                                              .textTheme
-                                              .bodySmall,
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                shopName,
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .titleMedium,
+                                              ),
+                                              Text(
+                                                'Pemilik: ${tech['full_name'] ?? '-'} · ${tech['email'] ?? ''}',
+                                                style: Theme.of(context)
+                                                    .textTheme
+                                                    .bodySmall,
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const StatusPill(
+                                          label: 'Pending',
+                                          color: AppColors.statusOrange,
+                                          icon: Icons.hourglass_top,
                                         ),
                                       ],
                                     ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 12),
-                              // Shop info
-                              if (tech['shop_name'] != null)
-                                _infoTile(
-                                    Icons.store, 'Toko: ${tech['shop_name']}'),
-                              if (tech['address'] != null)
-                                _infoTile(Icons.location_on,
-                                    'Alamat: ${tech['address']}'),
-                              if (tech['phone'] != null)
-                                _infoTile(Icons.phone, 'HP: ${tech['phone']}'),
-                              const SizedBox(height: 12),
-                              // Documents
-                              Text('Dokumen:',
-                                  style:
-                                      Theme.of(context).textTheme.titleSmall),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                children: [
-                                  _docChip('KTP', tech['ktp_url']),
-                                  _docChip('SIM', tech['sim_url']),
-                                  _docChip('STNK', tech['stnk_url']),
-                                  _docChip('Foto Toko', tech['shop_photo_url']),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              // Actions
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () =>
-                                          _reject(tech['id'] as String),
-                                      icon: const Icon(Icons.close),
-                                      label: const Text('Tolak'),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: AppColors.error,
-                                        side: const BorderSide(
-                                            color: AppColors.error),
+                                    const SizedBox(height: 12),
+                                    if (tech['address'] != null)
+                                      _infoTile(Icons.location_on_outlined,
+                                          'Alamat: ${tech['address']}'),
+                                    if (tech['phone'] != null)
+                                      _infoTile(Icons.phone_outlined,
+                                          'HP: ${tech['phone']}'),
+                                    if (services.isNotEmpty)
+                                      _infoTile(
+                                        Icons.build_outlined,
+                                        'Layanan: ${services.map((s) => ServiceType.fromDbValue(s).label).join(', ')}',
                                       ),
+                                    if (price != null)
+                                      _infoTile(
+                                        Icons.payments_outlined,
+                                        'Harga dasar: ${Formatters.rupiah(price)}',
+                                      ),
+                                    const SizedBox(height: 12),
+                                    Text(
+                                      'Dokumen (ketuk untuk pratinjau):',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
                                     ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () =>
-                                          _approve(tech['id'] as String),
-                                      icon: const Icon(Icons.check),
-                                      label: const Text('Setujui'),
+                                    const SizedBox(height: 8),
+                                    Wrap(
+                                      spacing: 8,
+                                      runSpacing: 8,
+                                      children: [
+                                        _docChip(
+                                            'KTP', tech['ktp_url'] as String?),
+                                        _docChip(
+                                            'SIM', tech['sim_url'] as String?),
+                                        _docChip('STNK',
+                                            tech['stnk_url'] as String?),
+                                        _docChip('Foto Toko',
+                                            tech['shop_photo_url'] as String?),
+                                      ],
                                     ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                                    const SizedBox(height: 16),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: () => _confirmAndReject(
+                                              tech['id'] as String,
+                                              shopName,
+                                            ),
+                                            icon: const Icon(Icons.close),
+                                            label: const Text('Tolak'),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: AppColors.error,
+                                              side: const BorderSide(
+                                                  color: AppColors.error),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: ElevatedButton.icon(
+                                            onPressed: () => _approve(
+                                              tech['id'] as String,
+                                              shopName,
+                                            ),
+                                            icon: const Icon(Icons.check),
+                                            label: const Text('Setujui'),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ),
+                    ),
     );
   }
 
@@ -195,23 +330,38 @@ class _VerifyTechniciansScreenState extends State<VerifyTechniciansScreen> {
       padding: const EdgeInsets.only(bottom: 4),
       child: Row(
         children: [
-          Icon(icon, size: 14, color: AppColors.onSurfaceVariant),
+          Icon(icon, size: 15, color: AppColors.inkMuted),
           const SizedBox(width: 8),
-          Text(text, style: Theme.of(context).textTheme.bodySmall),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+          ),
         ],
       ),
     );
   }
 
   Widget _docChip(String label, String? url) {
-    return Chip(
+    final hasUrl = url != null && url.isNotEmpty;
+    return ActionChip(
       avatar: Icon(
-        url != null ? Icons.check_circle : Icons.cancel,
+        hasUrl ? Icons.visibility_outlined : Icons.cancel_outlined,
         size: 16,
-        color: url != null ? AppColors.success : AppColors.error,
+        color: hasUrl ? AppColors.green : AppColors.inkMuted,
       ),
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      visualDensity: VisualDensity.compact,
+      label: Text(
+        hasUrl ? label : '$label (kosong)',
+        style: TextStyle(
+          fontSize: 12,
+          color: hasUrl ? AppColors.ink : AppColors.inkMuted,
+        ),
+      ),
+      backgroundColor: hasUrl ? AppColors.greenLight : AppColors.surface,
+      side: BorderSide(
+        color: hasUrl
+            ? AppColors.green.withValues(alpha: 0.35)
+            : AppColors.outlineVariant,
+      ),
+      onPressed: hasUrl ? () => _previewDocument(label, url) : null,
     );
   }
 }

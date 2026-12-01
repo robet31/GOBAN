@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -25,17 +26,25 @@ import '../../features/admin/screens/admin_dashboard.dart';
 import '../../features/admin/screens/verify_technicians_screen.dart';
 import '../../features/admin/screens/moderate_locations_screen.dart';
 import '../../models/technician_profile.dart';
+import '../../models/user_model.dart';
+import '../../services/database_service.dart';
 import '../widgets/app_bottom_nav.dart';
+
+typedef TechnicianVerificationLookup = Future<bool> Function(String userId);
 
 /// GoRouter configuration with role-based redirects
 class AppRouter {
   final AuthBloc authBloc;
+  final String initialLocation;
 
-  AppRouter({required this.authBloc});
+  AppRouter({required this.authBloc, this.initialLocation = Routes.splash});
+
+  late final _authRefresh = _AuthBlocRefreshNotifier(authBloc);
 
   late final GoRouter router = GoRouter(
-    initialLocation: Routes.splash,
+    initialLocation: initialLocation,
     debugLogDiagnostics: true,
+    refreshListenable: _authRefresh,
     redirect: _redirect,
     routes: [
       // Splash
@@ -64,7 +73,7 @@ class AppRouter {
       // Customer shell with bottom nav
       ShellRoute(
         builder: (context, state, child) {
-          return _CustomerShell(child: child);
+          return _CustomerShell(location: state.uri.path, child: child);
         },
         routes: [
           GoRoute(
@@ -159,58 +168,197 @@ class AppRouter {
     ],
   );
 
+  void dispose() {
+    router.dispose();
+    _authRefresh.dispose();
+  }
+
   String? _redirect(BuildContext context, GoRouterState state) {
-    final authState = authBloc.state;
-    final isOnAuthPage = state.matchedLocation == Routes.login ||
-        state.matchedLocation == Routes.register ||
-        state.matchedLocation == Routes.onboarding ||
-        state.matchedLocation == Routes.splash;
+    return redirectFor(authState: authBloc.state, path: state.uri.path);
+  }
+
+  /// Resolves the authorized destination before a route is built.
+  static String? redirectFor({
+    required AuthState authState,
+    required String path,
+  }) {
+    final isOnAuthPage = _isAuthRoute(path);
 
     if (authState is AuthUnauthenticated && !isOnAuthPage) {
       return Routes.login;
     }
 
     if (authState is AuthAuthenticated && isOnAuthPage) {
-      switch (authState.user.role) {
-        case UserRole.admin:
-          return Routes.adminDashboard;
-        case UserRole.technician:
-          return Routes.technicianDashboard;
-        case UserRole.customer:
-          return Routes.home;
-      }
+      return _landingRouteFor(authState.user.role);
+    }
+
+    if (authState is AuthAuthenticated &&
+        !_canAccess(path, authState.user.role)) {
+      return _landingRouteFor(authState.user.role);
     }
 
     return null;
+  }
+
+  /// Resolves an authenticated user's first destination without making the
+  /// synchronous GoRouter redirect wait for local storage.
+  static Future<String> resolveLandingRoute(
+    UserModel user, {
+    TechnicianVerificationLookup? technicianVerificationLookup,
+  }) async {
+    if (user.role != UserRole.technician) {
+      return _landingRouteFor(user.role);
+    }
+
+    try {
+      final isVerified = await (technicianVerificationLookup ??
+          _lookupTechnicianVerification)(user.id);
+      return isVerified
+          ? Routes.technicianDashboard
+          : Routes.verificationPending;
+    } catch (_) {
+      // An unavailable or malformed local profile must not grant dashboard access.
+      return Routes.verificationPending;
+    }
+  }
+
+  static Future<bool> _lookupTechnicianVerification(String userId) async {
+    final profiles = await DatabaseService.instance.query(
+      'SELECT is_verified FROM technician_profiles WHERE id = ? LIMIT 1',
+      [userId],
+    );
+    return profiles.isNotEmpty && profiles.first['is_verified'] == 1;
+  }
+
+  static bool _isAuthRoute(String path) {
+    return path == Routes.login ||
+        path == Routes.register ||
+        path == Routes.onboarding ||
+        path == Routes.splash;
+  }
+
+  static String _landingRouteFor(UserRole role) {
+    switch (role) {
+      case UserRole.customer:
+        return Routes.home;
+      case UserRole.technician:
+        return Routes.technicianDashboard;
+      case UserRole.admin:
+        return Routes.adminDashboard;
+    }
+  }
+
+  static bool _canAccess(String path, UserRole role) {
+    if (path.startsWith('/admin')) return role == UserRole.admin;
+    if (path.startsWith('/technician')) {
+      return role == UserRole.technician ||
+          (role == UserRole.customer && path == Routes.technicianRegister);
+    }
+
+    // Customer flows include the customer shell, orders, and profile pages.
+    if (path.startsWith('/home') || path.startsWith('/profile')) {
+      return role == UserRole.customer;
+    }
+
+    if (path == Routes.createOrder) {
+      return role == UserRole.customer;
+    }
+
+    if (path.startsWith('/order')) {
+      return role == UserRole.customer || role == UserRole.technician;
+    }
+
+    // Location suggestions and order chat are shared by customers and technicians.
+    if (path.startsWith('/locations') || path.startsWith('/chat')) {
+      return role != UserRole.admin;
+    }
+
+    return true;
+  }
+}
+
+class _AuthBlocRefreshNotifier extends ChangeNotifier {
+  _AuthBlocRefreshNotifier(AuthBloc authBloc) {
+    _subscription = authBloc.stream.listen((_) => notifyListeners());
+  }
+
+  late final StreamSubscription<AuthState> _subscription;
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
   }
 }
 
 /// Customer shell with bottom navigation
 class _CustomerShell extends StatefulWidget {
   final Widget child;
+  final String location;
 
-  const _CustomerShell({required this.child});
+  const _CustomerShell({required this.child, required this.location});
 
   @override
   State<_CustomerShell> createState() => _CustomerShellState();
 }
 
 class _CustomerShellState extends State<_CustomerShell> {
-  int _currentIndex = 0;
-
   static const _routes = [Routes.home, Routes.orders, Routes.profile];
+
+  int get _currentIndex {
+    if (widget.location.startsWith(Routes.orders)) return 1;
+    if (widget.location.startsWith(Routes.profile)) return 2;
+    return 0;
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: widget.child,
-      bottomNavigationBar: AppBottomNav(
-        currentIndex: _currentIndex,
-        onTap: (index) {
-          setState(() => _currentIndex = index);
-          context.go(_routes[index]);
-        },
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= 720;
+        if (isWide) {
+          return Scaffold(
+            body: Row(
+              children: [
+                NavigationRail(
+                  selectedIndex: _currentIndex,
+                  onDestinationSelected: (index) => context.go(_routes[index]),
+                  labelType: NavigationRailLabelType.all,
+                  destinations: const [
+                    NavigationRailDestination(
+                      icon: Icon(Icons.map_outlined),
+                      selectedIcon: Icon(Icons.map),
+                      label: Text('Peta'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.receipt_long_outlined),
+                      selectedIcon: Icon(Icons.receipt_long),
+                      label: Text('Pesanan'),
+                    ),
+                    NavigationRailDestination(
+                      icon: Icon(Icons.person_outline),
+                      selectedIcon: Icon(Icons.person),
+                      label: Text('Profil'),
+                    ),
+                  ],
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: widget.child),
+              ],
+            ),
+          );
+        }
+
+        return Scaffold(
+          body: widget.child,
+          bottomNavigationBar: AppBottomNav(
+            currentIndex: _currentIndex,
+            onTap: (index) {
+              context.go(_routes[index]);
+            },
+          ),
+        );
+      },
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:uuid/uuid.dart';
 import '../../../models/chat_model.dart';
+import '../../../core/utils/validators.dart';
 import '../../../services/database_service.dart';
 import 'chat_event.dart';
 
@@ -26,6 +27,10 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
   ) async {
     emit(const ChatLoading());
     try {
+      if (!await _canAccessOrder(event.orderId, _currentUserId)) {
+        emit(const ChatError('Pesan tidak dapat dimuat.'));
+        return;
+      }
       final results = await _db.query(
         '''SELECT c.*, u.full_name as sender_name, u.avatar_url as sender_avatar
            FROM chats c
@@ -40,8 +45,8 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
       }).toList();
 
       emit(ChatLoaded(messages));
-    } catch (e) {
-      emit(ChatError('Gagal memuat pesan: $e'));
+    } catch (_) {
+      emit(const ChatError('Pesan belum dapat dimuat. Silakan coba lagi.'));
     }
   }
 
@@ -50,6 +55,16 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
     Emitter<ChatState> emit,
   ) async {
     try {
+      if (event.senderId != _currentUserId ||
+          !await _canAccessOrder(event.orderId, _currentUserId)) {
+        emit(const ChatError('Pesan tidak dapat dikirim.'));
+        return;
+      }
+      final message = event.message.trim();
+      if (message.isEmpty || message.length > Validators.maxChatMessageLength) {
+        emit(const ChatError('Pesan harus berisi maksimal 1000 karakter.'));
+        return;
+      }
       final messageId = const Uuid().v4();
       final now = DateTime.now();
 
@@ -60,7 +75,7 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
           messageId,
           event.orderId,
           event.senderId,
-          event.message,
+          message,
           now.toIso8601String()
         ],
       );
@@ -69,8 +84,19 @@ class ChatBloc extends Bloc<ChatEvent, ChatState> {
 
       // Reload messages
       add(ChatLoadMessages(event.orderId));
-    } catch (e) {
-      emit(ChatError('Gagal mengirim pesan: $e'));
+    } catch (_) {
+      emit(const ChatError('Pesan belum dapat dikirim. Silakan coba lagi.'));
     }
+  }
+
+  Future<bool> _canAccessOrder(String orderId, String? userId) async {
+    if (orderId.trim().isEmpty || userId == null || userId.trim().isEmpty) {
+      return false;
+    }
+    final orders = await _db.query(
+      'SELECT id FROM orders WHERE id = ? AND (customer_id = ? OR technician_id = ?)',
+      [orderId, userId, userId],
+    );
+    return orders.isNotEmpty;
   }
 }

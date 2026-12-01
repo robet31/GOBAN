@@ -39,27 +39,48 @@ class TechnicianProfile extends Equatable {
     required this.createdAt,
   });
 
-  factory TechnicianProfile.fromMap(Map<String, dynamic> map) {
-    List<String> parseServices(dynamic value) {
-      if (value == null) return [];
-      if (value is List) return value.cast<String>();
-      if (value is String) {
-        try {
-          final decoded = jsonDecode(value);
-          if (decoded is List) return decoded.cast<String>();
-        } catch (_) {}
-        return [];
-      }
-      return [];
+  /// Stores services as JSON while accepting records created by older clients.
+  static String serializeServices(List<String> services) {
+    return jsonEncode(services);
+  }
+
+  static List<String> deserializeServices(dynamic value) {
+    if (value == null) return const [];
+
+    if (value is List) {
+      return value
+          .whereType<String>()
+          .map((service) => service.trim())
+          .where((service) => service.isNotEmpty)
+          .toList();
     }
 
+    if (value is! String) return const [];
+    final trimmedValue = value.trim();
+    if (trimmedValue.isEmpty) return const [];
+
+    try {
+      final decoded = jsonDecode(trimmedValue);
+      if (decoded is List) return deserializeServices(decoded);
+    } on FormatException {
+      // Values created before JSON persistence were comma-separated.
+    }
+
+    return trimmedValue
+        .split(',')
+        .map((service) => service.trim())
+        .where((service) => service.isNotEmpty)
+        .toList();
+  }
+
+  factory TechnicianProfile.fromMap(Map<String, dynamic> map) {
     return TechnicianProfile(
       id: map['id'] as String,
       shopName: map['shop_name'] as String?,
       lat: (map['lat'] as num).toDouble(),
       lng: (map['lng'] as num).toDouble(),
       address: map['address'] as String?,
-      services: parseServices(map['services']),
+      services: deserializeServices(map['services']),
       priceEstimate: map['price_estimate'] as int?,
       isOnline: (map['is_online'] as int? ?? 0) == 1,
       isVerified: (map['is_verified'] as int? ?? 0) == 1,
@@ -80,7 +101,7 @@ class TechnicianProfile extends Equatable {
       'lat': lat,
       'lng': lng,
       'address': address,
-      'services': jsonEncode(services),
+      'services': serializeServices(services),
       'price_estimate': priceEstimate,
       'is_online': isOnline ? 1 : 0,
       'is_verified': isVerified ? 1 : 0,

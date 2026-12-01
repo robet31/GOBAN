@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 class PulsingDot extends StatefulWidget {
   final double size;
   final Color color;
+  final bool animate;
 
   const PulsingDot({
     super.key,
     required this.size,
     required this.color,
+    this.animate = true,
   });
 
   @override
@@ -45,49 +47,48 @@ class _PulsingDotState extends State<PulsingDot>
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduceMotion || !widget.animate) {
+      return _dot(scale: 1, ringOpacity: 0);
+    }
     return AnimatedBuilder(
       animation: _controller,
       builder: (context, child) {
-        return Stack(
-          alignment: Alignment.center,
-          children: [
-            // Outer pulse ring
-            Transform.scale(
-              scale: _scaleAnimation.value * 1.5,
-              child: Opacity(
-                opacity: _opacityAnimation.value * 0.3,
-                child: Container(
-                  width: widget.size,
-                  height: widget.size,
-                  decoration: BoxDecoration(
-                    color: widget.color,
-                    shape: BoxShape.circle,
-                  ),
-                ),
-              ),
-            ),
-            // Inner dot
-            Transform.scale(
-              scale: _scaleAnimation.value,
-              child: Container(
-                width: widget.size * 0.6,
-                height: widget.size * 0.6,
-                decoration: BoxDecoration(
-                  color: widget.color,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
-                  boxShadow: [
-                    BoxShadow(
-                      color: widget.color.withAlpha(128),
-                      blurRadius: 8,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
+        return _dot(
+            scale: _scaleAnimation.value,
+            ringOpacity: _opacityAnimation.value * 0.3);
       },
     );
   }
+
+  Widget _dot({required double scale, required double ringOpacity}) => Stack(
+        alignment: Alignment.center,
+        children: [
+          if (ringOpacity > 0)
+            Transform.scale(
+              scale: scale * 1.5,
+              child: Opacity(
+                opacity: ringOpacity,
+                child: Container(
+                    width: widget.size,
+                    height: widget.size,
+                    decoration: BoxDecoration(
+                        color: widget.color, shape: BoxShape.circle)),
+              ),
+            ),
+          Transform.scale(
+            scale: scale,
+            child: Container(
+              width: widget.size * 0.6,
+              height: widget.size * 0.6,
+              decoration: BoxDecoration(
+                color: widget.color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+              ),
+            ),
+          ),
+        ],
+      );
 }

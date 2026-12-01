@@ -1,10 +1,19 @@
 import 'package:flutter/material.dart';
-import '../../../core/theme/app_colors.dart';
+
 import '../../../core/constants/enums.dart';
+import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/bango_mascot.dart';
+import '../../../core/widgets/error_screen.dart';
+import '../../../core/widgets/outlined_surface.dart';
+import '../../../core/widgets/state_panel.dart';
+import '../../../core/widgets/status_badge.dart';
 import '../../../services/database_service.dart';
 import '../../../services/notification_service.dart';
+import '../widgets/admin_shell.dart';
 
-/// Admin screen to moderate UGC locations
+/// Admin screen to moderate UGC locations.
 class ModerateLocationsScreen extends StatefulWidget {
   const ModerateLocationsScreen({super.key});
 
@@ -16,6 +25,7 @@ class ModerateLocationsScreen extends StatefulWidget {
 class _ModerateLocationsScreenState extends State<ModerateLocationsScreen> {
   List<Map<String, dynamic>> _pendingLocations = [];
   bool _isLoading = true;
+  String? _error;
 
   @override
   void initState() {
@@ -24,7 +34,10 @@ class _ModerateLocationsScreenState extends State<ModerateLocationsScreen> {
   }
 
   Future<void> _loadPending() async {
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
     try {
       final results = await DatabaseService.instance.query(
         '''SELECT l.*, u.full_name as added_by_name
@@ -33,11 +46,13 @@ class _ModerateLocationsScreenState extends State<ModerateLocationsScreen> {
            WHERE l.status = 'pending'
            ORDER BY l.created_at DESC''',
       );
-      setState(() => _pendingLocations = results);
-    } catch (e) {
-      // Handle error
+      if (mounted) setState(() => _pendingLocations = results);
+    } catch (_) {
+      if (mounted) {
+        setState(() => _error = 'Antrean moderasi lokasi tidak dapat dimuat.');
+      }
     } finally {
-      setState(() => _isLoading = false);
+      if (mounted) setState(() => _isLoading = false);
     }
   }
 
@@ -51,141 +66,210 @@ class _ModerateLocationsScreenState extends State<ModerateLocationsScreen> {
       userId: addedBy,
       locationName: name,
     );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('$name disetujui dan tampil di peta publik.'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    }
     _loadPending();
   }
 
-  Future<void> _reject(int locationId) async {
+  Future<void> _confirmAndReject(int locationId, String name) async {
+    final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('Tolak titik lokasi?'),
+            content: Text(
+              'Titik "$name" akan ditandai rejected dan tidak ditampilkan pada peta.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Batal'),
+              ),
+              ElevatedButton(
+                style:
+                    ElevatedButton.styleFrom(backgroundColor: AppColors.error),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Tolak'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+
     await DatabaseService.instance.execute(
       "UPDATE locations SET status = 'rejected' WHERE id = ?",
       [locationId],
     );
     await DatabaseService.instance.sync();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Titik $name ditolak.')),
+      );
+    }
     _loadPending();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Moderasi Lokasi')),
+    return AdminShell(
+      title: 'Moderasi Lokasi',
+      currentRoute: Routes.adminModerateLocations,
+      actions: [
+        IconButton(
+          tooltip: 'Muat ulang',
+          icon: const Icon(Icons.refresh),
+          onPressed: _loadPending,
+        ),
+      ],
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _pendingLocations.isEmpty
-              ? const Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.check_circle,
-                          size: 64, color: AppColors.success),
-                      SizedBox(height: 16),
-                      Text('Semua lokasi sudah direview! 📍'),
-                    ],
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: _loadPending,
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _pendingLocations.length,
-                    itemBuilder: (context, index) {
-                      final loc = _pendingLocations[index];
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              // Photo
-                              if (loc['photo_url'] != null)
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(12),
-                                  child: Image.network(
-                                    loc['photo_url'] as String,
-                                    height: 150,
-                                    width: double.infinity,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (_, __, ___) =>
-                                        const SizedBox.shrink(),
-                                  ),
-                                ),
-                              if (loc['photo_url'] != null)
-                                const SizedBox(height: 12),
-                              // Name
-                              Text(
-                                loc['name'] ?? 'Unknown',
-                                style: Theme.of(context).textTheme.titleMedium,
-                              ),
-                              const SizedBox(height: 8),
-                              // Category
-                              Chip(
-                                label: Text(
-                                  LocationCategory.fromDbValue(
-                                          loc['category'] as String? ?? '')
-                                      .label,
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              if (loc['address'] != null) ...[
-                                const SizedBox(height: 4),
-                                Row(
+          : _error != null
+              ? ErrorScreen(message: _error!, onRetry: _loadPending)
+              : _pendingLocations.isEmpty
+                  ? const StatePanel(
+                      title: 'Antrean lokasi kosong',
+                      message: 'Tidak ada titik baru yang perlu dimoderasi.',
+                      icon: Icons.check_circle_outline,
+                      tone: StatePanelTone.success,
+                      mascotPose: BanGoPose.thinking,
+                    )
+                  : Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 880),
+                        child: RefreshIndicator(
+                          onRefresh: _loadPending,
+                          child: ListView.builder(
+                            padding: const EdgeInsets.all(AppSpacing.medium),
+                            itemCount: _pendingLocations.length,
+                            itemBuilder: (context, index) {
+                              final loc = _pendingLocations[index];
+                              final name =
+                                  (loc['name'] as String?) ?? 'Lokasi baru';
+                              final lat = (loc['lat'] as num?)?.toDouble();
+                              final lng = (loc['lng'] as num?)?.toDouble();
+
+                              return OutlinedSurface(
+                                margin: const EdgeInsets.only(bottom: 12),
+                                padding:
+                                    const EdgeInsets.all(AppSpacing.medium),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    const Icon(Icons.location_on,
-                                        size: 14,
-                                        color: AppColors.onSurfaceVariant),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: Text(
-                                        loc['address'] as String,
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall,
+                                    if (loc['photo_url'] != null) ...[
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(12),
+                                        child: Image.network(
+                                          loc['photo_url'] as String,
+                                          height: 150,
+                                          width: double.infinity,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) =>
+                                              const SizedBox.shrink(),
+                                        ),
                                       ),
+                                      const SizedBox(height: 12),
+                                    ],
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            name,
+                                            style: Theme.of(context)
+                                                .textTheme
+                                                .titleMedium,
+                                          ),
+                                        ),
+                                        const StatusPill(
+                                          label: 'Pending',
+                                          color: AppColors.statusOrange,
+                                          icon: Icons.hourglass_top,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 8),
+                                    StatusPill(
+                                      label: LocationCategory.fromDbValue(
+                                        loc['category'] as String? ?? '',
+                                      ).label,
+                                      color: AppColors.accentOrange,
+                                      icon: Icons.category_outlined,
+                                    ),
+                                    const SizedBox(height: 8),
+                                    if (loc['address'] != null)
+                                      _meta(Icons.location_on_outlined,
+                                          loc['address'] as String),
+                                    if (loc['phone'] != null)
+                                      _meta(Icons.phone_outlined,
+                                          loc['phone'] as String),
+                                    if (lat != null && lng != null)
+                                      _meta(
+                                        Icons.pin_drop_outlined,
+                                        'Koordinat: ${lat.toStringAsFixed(5)}, ${lng.toStringAsFixed(5)}',
+                                      ),
+                                    _meta(
+                                      Icons.person_outline,
+                                      'Ditambahkan oleh: ${loc['added_by_name'] ?? 'Unknown'}',
+                                    ),
+                                    const SizedBox(height: 14),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: OutlinedButton(
+                                            onPressed: () => _confirmAndReject(
+                                              loc['id'] as int,
+                                              name,
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: AppColors.error,
+                                              side: const BorderSide(
+                                                color: AppColors.error,
+                                              ),
+                                            ),
+                                            child: const Text('Tolak'),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 12),
+                                        Expanded(
+                                          child: ElevatedButton(
+                                            onPressed: () => _approve(
+                                              loc['id'] as int,
+                                              loc['added_by'] as String,
+                                              name,
+                                            ),
+                                            child: const Text('Setujui'),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
-                              ],
-                              const SizedBox(height: 4),
-                              Text(
-                                'Ditambahkan oleh: ${loc['added_by_name'] ?? 'Unknown'}',
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                              const SizedBox(height: 16),
-                              // Actions
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton(
-                                      onPressed: () =>
-                                          _reject(loc['id'] as int),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: AppColors.error,
-                                        side: const BorderSide(
-                                            color: AppColors.error),
-                                      ),
-                                      child: const Text('Tolak'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: ElevatedButton(
-                                      onPressed: () => _approve(
-                                        loc['id'] as int,
-                                        loc['added_by'] as String,
-                                        loc['name'] as String,
-                                      ),
-                                      child: const Text('Setujui'),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
+                              );
+                            },
                           ),
                         ),
-                      );
-                    },
-                  ),
-                ),
+                      ),
+                    ),
+    );
+  }
+
+  Widget _meta(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 15, color: AppColors.inkMuted),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodySmall),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import '../core/constants/api_constants.dart';
+import '../core/utils/validators.dart';
 
 /// Service to handle iPaymu Sandbox payment integrations
 class PaymentService {
@@ -59,6 +60,17 @@ class PaymentService {
     required String customerPhone,
     required String customerEmail,
   }) async {
+    if (orderId.trim().isEmpty || orderId.length > 128) {
+      throw const PaymentException('Data pembayaran tidak valid.');
+    }
+    if (amount <= 0 || amount > Validators.maxPrice) {
+      throw const PaymentException('Nominal pembayaran tidak valid.');
+    }
+    if (customerName.length > Validators.maxFullNameLength ||
+        customerEmail.length > 254 ||
+        customerPhone.length > 20) {
+      throw const PaymentException('Data pembayaran tidak valid.');
+    }
     const method = 'POST';
 
     // Standard payload for iPaymu Redirection Checkout v2
@@ -101,17 +113,12 @@ class PaymentService {
           // Success: return checkout Url
           return data['data']['Url'] as String;
         } else {
-          throw PaymentException(
-            data['message'] ?? 'Gagal membuat transaksi pembayaran',
-          );
+          throw const PaymentException('Pembayaran belum dapat dibuat.');
         }
       }
-      throw PaymentException(
-        'Gagal menghubungi server iPaymu: HTTP ${response.statusCode}',
-      );
-    } on DioException catch (e) {
-      final errorMsg = e.response?.data?['message'] ?? e.message;
-      throw PaymentException('Gagal membuat transaksi: $errorMsg');
+      throw const PaymentException('Pembayaran belum dapat dibuat.');
+    } on DioException {
+      throw const PaymentException('Pembayaran belum dapat dibuat.');
     }
   }
 }

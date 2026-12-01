@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
-import '../../../core/theme/app_colors.dart';
+
 import '../../../core/router/routes.dart';
+import '../../../core/theme/app_colors.dart';
+import '../../../core/theme/app_motion.dart';
+import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/validators.dart';
+import '../../../core/widgets/outlined_surface.dart';
+import '../../../core/widgets/selection_tile.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
+import '../widgets/auth_form_field.dart';
 
-/// Register screen with role selection
+/// Registration screen with role selection (Customer or Teknisi).
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -39,29 +45,23 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   void _onRegister() {
     if (_formKey.currentState?.validate() ?? false) {
-      context.read<AuthBloc>().add(
-            AuthRegisterRequested(
-              email: _emailController.text.trim(),
-              password: _passwordController.text,
-              fullName: _nameController.text.trim(),
-              role: _selectedRole,
-              phone: _phoneController.text.trim().isEmpty
-                  ? null
-                  : _phoneController.text.trim(),
-            ),
-          );
+      context.read<AuthBloc>().add(AuthRegisterRequested(
+            email: _emailController.text.trim(),
+            password: _passwordController.text,
+            fullName: _nameController.text.trim(),
+            role: _selectedRole,
+            phone: _phoneController.text.trim().isEmpty
+                ? null
+                : _phoneController.text.trim(),
+          ));
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Daftar'),
-        backgroundColor: Colors.transparent,
-        foregroundColor: AppColors.onSurface,
-        elevation: 0,
-      ),
+      backgroundColor: AppColors.canvas,
+      appBar: AppBar(title: const Text('Buat akun')),
       body: BlocListener<AuthBloc, AuthState>(
         listener: (context, state) {
           if (state is AuthError) {
@@ -72,116 +72,179 @@ class _RegisterScreenState extends State<RegisterScreen> {
               ),
             );
           } else if (state is AuthAuthenticated) {
-            if (state.user.role.name == 'technician') {
-              context.go(Routes.technicianRegister);
-            } else {
-              context.go(Routes.home);
-            }
+            context.go(state.user.role.name == 'technician'
+                ? Routes.technicianRegister
+                : Routes.home);
           }
         },
         child: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: Form(
-              key: _formKey,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Role selection
-                  _buildRoleSelector(),
-                  const SizedBox(height: 24),
-                  // Name
-                  TextFormField(
-                    controller: _nameController,
-                    validator: Validators.fullName,
-                    textCapitalization: TextCapitalization.words,
-                    decoration: const InputDecoration(
-                      labelText: 'Nama Lengkap',
-                      hintText: 'Masukkan nama lengkap',
-                      prefixIcon: Icon(Icons.person_outlined),
+          top: false,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  AppSpacing.medium,
+                  AppSpacing.page,
+                  AppSpacing.page,
+                ),
+                child: AutofillGroup(
+                  child: Form(
+                    key: _formKey,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Mulai dari sini.',
+                          style: Theme.of(context).textTheme.displaySmall,
+                        ),
+                        const SizedBox(height: AppSpacing.xSmall),
+                        Text(
+                          'Pilih peran dan lengkapi data akun Anda.',
+                          style:
+                              Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.inkMuted,
+                                  ),
+                        ),
+                        const SizedBox(height: AppSpacing.large),
+                        Text(
+                          'Daftar sebagai',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: AppSpacing.small),
+                        _RoleOption(
+                          label: 'Customer',
+                          supportingText: 'Cari tukang tambal ban & servis',
+                          icon: Icons.person_outline,
+                          selected: _selectedRole == 'customer',
+                          onTap: () =>
+                              setState(() => _selectedRole = 'customer'),
+                        ),
+                        const SizedBox(height: AppSpacing.small),
+                        _RoleOption(
+                          label: 'Teknisi',
+                          supportingText: 'Daftar mitra & terima order servis',
+                          icon: Icons.handyman_outlined,
+                          selected: _selectedRole == 'technician',
+                          onTap: () =>
+                              setState(() => _selectedRole = 'technician'),
+                        ),
+                        const SizedBox(height: AppSpacing.large),
+                        OutlinedSurface(
+                          padding: const EdgeInsets.all(AppSpacing.medium),
+                          child: Column(
+                            children: [
+                              AuthFormField(
+                                controller: _nameController,
+                                label: 'Nama lengkap',
+                                hint: 'Masukkan nama lengkap',
+                                icon: Icons.person_outline,
+                                validator: Validators.fullName,
+                                textCapitalization: TextCapitalization.words,
+                                autofillHints: const [AutofillHints.name],
+                                textInputAction: TextInputAction.next,
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              AuthFormField(
+                                controller: _emailController,
+                                label: 'Email',
+                                hint: 'contoh@email.com',
+                                icon: Icons.mail_outline,
+                                validator: Validators.email,
+                                keyboardType: TextInputType.emailAddress,
+                                autofillHints: const [AutofillHints.email],
+                                textInputAction: TextInputAction.next,
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              AuthFormField(
+                                controller: _phoneController,
+                                label: 'Nomor HP (opsional)',
+                                hint: '08xxxxxxxxxx',
+                                icon: Icons.phone_outlined,
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) {
+                                    return null;
+                                  }
+                                  return Validators.phone(v);
+                                },
+                                keyboardType: TextInputType.phone,
+                                autofillHints: const [
+                                  AutofillHints.telephoneNumber
+                                ],
+                                textInputAction: TextInputAction.next,
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              AuthFormField(
+                                controller: _passwordController,
+                                label: 'Password',
+                                hint: 'Minimal 6 karakter',
+                                icon: Icons.lock_outline,
+                                validator: Validators.password,
+                                obscureText: _obscurePassword,
+                                autofillHints: const [
+                                  AutofillHints.newPassword
+                                ],
+                                textInputAction: TextInputAction.next,
+                                suffixIcon: _visibilityButton(
+                                  _obscurePassword,
+                                  () => setState(() =>
+                                      _obscurePassword = !_obscurePassword),
+                                ),
+                              ),
+                              const SizedBox(height: AppSpacing.medium),
+                              AuthFormField(
+                                controller: _confirmPasswordController,
+                                label: 'Konfirmasi password',
+                                hint: 'Ulangi password',
+                                icon: Icons.lock_outline,
+                                validator: (value) =>
+                                    Validators.confirmPassword(
+                                        value, _passwordController.text),
+                                obscureText: _obscureConfirm,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _onRegister(),
+                                suffixIcon: _visibilityButton(
+                                  _obscureConfirm,
+                                  () => setState(
+                                      () => _obscureConfirm = !_obscureConfirm),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.large),
+                        BlocBuilder<AuthBloc, AuthState>(
+                          builder: (context, state) => ElevatedButton(
+                            onPressed:
+                                state is AuthLoading ? null : _onRegister,
+                            child: state is AuthLoading
+                                ? const SizedBox(
+                                    width: 22,
+                                    height: 22,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                      color: AppColors.onPrimary,
+                                    ),
+                                  )
+                                : const Text('Buat akun'),
+                          ),
+                        ),
+                        const SizedBox(height: AppSpacing.medium),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const Text('Sudah punya akun?'),
+                            TextButton(
+                              onPressed: () => context.pop(),
+                              child: const Text('Masuk'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  // Email
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    validator: Validators.email,
-                    decoration: const InputDecoration(
-                      labelText: 'Email',
-                      hintText: 'contoh@email.com',
-                      prefixIcon: Icon(Icons.email_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Phone
-                  TextFormField(
-                    controller: _phoneController,
-                    keyboardType: TextInputType.phone,
-                    decoration: const InputDecoration(
-                      labelText: 'Nomor HP (opsional)',
-                      hintText: '08xxxxxxxxxx',
-                      prefixIcon: Icon(Icons.phone_outlined),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Password
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    validator: Validators.password,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      hintText: 'Minimal 6 karakter',
-                      prefixIcon: const Icon(Icons.lock_outlined),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscurePassword
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  // Confirm Password
-                  TextFormField(
-                    controller: _confirmPasswordController,
-                    obscureText: _obscureConfirm,
-                    validator: (v) =>
-                        Validators.confirmPassword(v, _passwordController.text),
-                    decoration: InputDecoration(
-                      labelText: 'Konfirmasi Password',
-                      hintText: 'Ulangi password',
-                      prefixIcon: const Icon(Icons.lock_outlined),
-                      suffixIcon: IconButton(
-                        icon: Icon(_obscureConfirm
-                            ? Icons.visibility_off_outlined
-                            : Icons.visibility_outlined),
-                        onPressed: () =>
-                            setState(() => _obscureConfirm = !_obscureConfirm),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  // Register button
-                  _buildRegisterButton(),
-                  const SizedBox(height: 16),
-                  // Login link
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Sudah punya akun? ',
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                      TextButton(
-                        onPressed: () => context.pop(),
-                        child: const Text('Masuk'),
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
             ),
           ),
@@ -190,123 +253,52 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
-  Widget _buildRoleSelector() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          'Daftar sebagai',
-          style: Theme.of(context).textTheme.titleMedium,
+  Widget _visibilityButton(bool obscure, VoidCallback onPressed) => IconButton(
+        tooltip: obscure ? 'Tampilkan password' : 'Sembunyikan password',
+        icon: Icon(
+          obscure ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: _RoleCard(
-                title: 'Customer',
-                subtitle: 'Cari tukang tambal ban',
-                icon: Icons.person,
-                isSelected: _selectedRole == 'customer',
-                onTap: () => setState(() => _selectedRole = 'customer'),
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _RoleCard(
-                title: 'Teknisi',
-                subtitle: 'Terima order servis',
-                icon: Icons.build,
-                isSelected: _selectedRole == 'technician',
-                onTap: () => setState(() => _selectedRole = 'technician'),
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildRegisterButton() {
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        final isLoading = state is AuthLoading;
-        return SizedBox(
-          height: 52,
-          child: ElevatedButton(
-            onPressed: isLoading ? null : _onRegister,
-            child: isLoading
-                ? const SizedBox(
-                    width: 24,
-                    height: 24,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Daftar'),
-          ),
-        );
-      },
-    );
-  }
+        onPressed: onPressed,
+      );
 }
 
-class _RoleCard extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _RoleCard({
-    required this.title,
-    required this.subtitle,
+class _RoleOption extends StatelessWidget {
+  const _RoleOption({
+    required this.label,
+    required this.supportingText,
     required this.icon,
-    required this.isSelected,
+    required this.selected,
     required this.onTap,
   });
 
+  final String label;
+  final String supportingText;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? AppColors.primary.withAlpha(25)
-              : AppColors.surfaceVariant,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.primary : AppColors.outlineVariant,
-            width: isSelected ? 2 : 1,
+  Widget build(BuildContext context) => AnimatedScale(
+        duration: AppMotion.durationFor(context, AppMotion.quick),
+        curve: AppMotion.curveFor(context, AppMotion.standardCurve),
+        scale: selected ? 1 : .985,
+        child: SelectionTile(
+          label: label,
+          supportingText: supportingText,
+          selected: selected,
+          onTap: onTap,
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: selected ? AppColors.greenLight : AppColors.surfaceMuted,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(
+              icon,
+              color: selected ? AppColors.greenDark : AppColors.ink,
+            ),
           ),
         ),
-        child: Column(
-          children: [
-            Icon(
-              icon,
-              size: 32,
-              color: isSelected ? AppColors.primary : AppColors.outline,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              title,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                color: isSelected ? AppColors.primary : AppColors.onSurface,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+      );
 }

@@ -42,7 +42,6 @@ dependencies:
   image_picker: ^1.1.2
 
   # UI Components
-  google_fonts: ^6.2.1
   intl: ^0.19.0
 
   # Environment
@@ -60,3 +59,19 @@ flutter:
   assets:
     - .env
     - assets/logo.png
+    - assets/goban_anim_style3_orbitrotate.gif
+    - assets/mascot/
+    - assets/mascot/animated/
+    - assets/animations/
+
+  fonts:
+    - family: Poppins
+      fonts:
+        - asset: assets/fonts/Poppins-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Poppins-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Poppins-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Poppins-Bold.ttf
+          weight: 700

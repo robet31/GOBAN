@@ -5,9 +5,7 @@ import 'core/router/app_router.dart';
 import 'features/auth/bloc/auth_bloc.dart';
 import 'features/map/bloc/map_bloc.dart';
 import 'features/orders/bloc/order_bloc.dart';
-import 'features/orders/bloc/order_event.dart';
 import 'features/chat/bloc/chat_bloc.dart';
-import 'features/chat/bloc/chat_event.dart';
 
 /// Root application widget
 class GobanApp extends StatelessWidget {
@@ -39,8 +37,7 @@ class GobanApp extends StatelessWidget {
             title: 'Goban',
             debugShowCheckedModeBanner: false,
             theme: AppTheme.lightTheme,
-            darkTheme: AppTheme.darkTheme,
-            themeMode: ThemeMode.system,
+            themeMode: ThemeMode.light,
             routerConfig: appRouter.router,
           );
         },

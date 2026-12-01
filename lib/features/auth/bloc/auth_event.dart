@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import '../../../models/technician_profile.dart';
 
 abstract class AuthEvent extends Equatable {
   const AuthEvent();
@@ -70,4 +71,14 @@ class AuthProfileUpdateRequested extends AuthEvent {
 
   @override
   List<Object?> get props => [fullName, phone, avatarUrl];
+}
+
+/// Submit a technician profile and refresh the authenticated role/session.
+class AuthTechnicianApplicationRequested extends AuthEvent {
+  final TechnicianProfile profile;
+
+  const AuthTechnicianApplicationRequested(this.profile);
+
+  @override
+  List<Object?> get props => [profile];
 }

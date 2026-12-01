@@ -38,7 +38,15 @@ class Haversine {
     double speedKmh = 30.0,
   }) {
     final dist = distance(lat1, lon1, lat2, lon2);
-    return (dist / speedKmh) * 60;
+    return estimateMinutesFromDistance(dist, speedKmh: speedKmh);
+  }
+
+  /// Estimate travel time in minutes from a distance in kilometers.
+  static double estimateMinutesFromDistance(
+    double distanceKm, {
+    double speedKmh = 30.0,
+  }) {
+    return (distanceKm / speedKmh) * 60;
   }
 
   /// Check if a point is within a given radius

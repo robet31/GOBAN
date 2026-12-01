@@ -7,16 +7,16 @@ void main() {
       (WidgetTester tester) async {
     await tester.pumpWidget(const MaterialApp(home: OnboardingScreen()));
 
-    expect(find.text('Cari bengkel di sekitar Anda'), findsOneWidget);
+    expect(find.text('Temukan teknisi di sekitar'), findsOneWidget);
     expect(find.text('Lewati'), findsOneWidget);
 
-    await tester.tap(find.text('Berikutnya'));
+    await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Bantuan darurat yang dapat dilacak'), findsOneWidget);
+    expect(find.text('Pesan layanan motor'), findsOneWidget);
 
-    await tester.tap(find.text('Berikutnya'));
+    await tester.tap(find.text('Lanjut'));
     await tester.pumpAndSettle();
-    expect(find.text('Setujui biaya dengan jelas'), findsOneWidget);
+    expect(find.text('Pantau status pesanan'), findsOneWidget);
     expect(find.text('Mulai'), findsOneWidget);
   });
 

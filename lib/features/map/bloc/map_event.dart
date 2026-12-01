@@ -17,9 +17,12 @@ class MapLoadMarkers extends MapEvent {
 
 class MapLocationUpdated extends MapEvent {
   final LatLng position;
-  const MapLocationUpdated(this.position);
+  final MapLocationSource source;
+
+  const MapLocationUpdated(this.position,
+      {this.source = MapLocationSource.device});
   @override
-  List<Object?> get props => [position];
+  List<Object?> get props => [position, source];
 }
 
 class MapFilterChanged extends MapEvent {
@@ -54,6 +57,7 @@ class MapLoading extends MapState {
 
 class MapLoaded extends MapState {
   final LatLng userPosition;
+  final MapLocationSource locationSource;
   final List<MarkerData> markers;
   final MapFilter filter;
   final MarkerData? selectedMarker;
@@ -61,18 +65,21 @@ class MapLoaded extends MapState {
   const MapLoaded({
     required this.userPosition,
     required this.markers,
+    this.locationSource = MapLocationSource.mapFallback,
     this.filter = const MapFilter(),
     this.selectedMarker,
   });
 
   MapLoaded copyWith({
     LatLng? userPosition,
+    MapLocationSource? locationSource,
     List<MarkerData>? markers,
     MapFilter? filter,
     MarkerData? selectedMarker,
   }) {
     return MapLoaded(
       userPosition: userPosition ?? this.userPosition,
+      locationSource: locationSource ?? this.locationSource,
       markers: markers ?? this.markers,
       filter: filter ?? this.filter,
       selectedMarker: selectedMarker,
@@ -80,7 +87,8 @@ class MapLoaded extends MapState {
   }
 
   @override
-  List<Object?> get props => [userPosition, markers, filter, selectedMarker];
+  List<Object?> get props =>
+      [userPosition, locationSource, markers, filter, selectedMarker];
 }
 
 class MapError extends MapState {
@@ -93,6 +101,48 @@ class MapError extends MapState {
 // ─── Data Classes ───
 
 enum MarkerType { technician, location, crowdsourced }
+
+/// Identifies whether map coordinates can safely be used as a service location.
+enum MapLocationSource {
+  device,
+  manual,
+  mapFallback;
+
+  bool get isUsableForOrders => this != MapLocationSource.mapFallback;
+}
+
+enum MapTileStatus { available, unavailable, retrying }
+
+/// UI state for the remote OSM tile layer. Marker data remains local and separate.
+class MapTileState extends Equatable {
+  final MapTileStatus status;
+  final int retryVersion;
+
+  const MapTileState({
+    this.status = MapTileStatus.available,
+    this.retryVersion = 0,
+  });
+
+  String get message => switch (status) {
+        MapTileStatus.unavailable =>
+          'Peta dasar tidak tersedia. Titik tersimpan tetap dapat digunakan.',
+        MapTileStatus.retrying =>
+          'Mencoba memuat ulang peta dasar. Titik tersimpan tetap ditampilkan.',
+        MapTileStatus.available => '',
+      };
+
+  MapTileState failed() => MapTileState(
+      status: MapTileStatus.unavailable, retryVersion: retryVersion);
+
+  MapTileState retry() => MapTileState(
+      status: MapTileStatus.retrying, retryVersion: retryVersion + 1);
+
+  MapTileState rendered() =>
+      MapTileState(status: MapTileStatus.available, retryVersion: retryVersion);
+
+  @override
+  List<Object?> get props => [status, retryVersion];
+}
 
 class MarkerData extends Equatable {
   final String id;
